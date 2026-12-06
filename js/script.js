@@ -65,12 +65,6 @@
     if (!finePointer || reducedMotion) return;
     document.querySelectorAll(".profile-card, .project-card").forEach((card) => {
       card.addEventListener("pointermove", (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (target && target.closest(".logic-lab")) {
-          card.style.setProperty("--tilt-x", "0deg");
-          card.style.setProperty("--tilt-y", "0deg");
-          return;
-        }
         const bounds = card.getBoundingClientRect();
         const x = event.clientX - bounds.left;
         const y = event.clientY - bounds.top;
@@ -149,113 +143,6 @@
     window.setTimeout(typeNext, 2400);
   }
 
-  function initLogicLab() {
-    const lab = document.querySelector("[data-logic-lab]");
-    if (!lab) return;
-
-    const inputAButton = lab.querySelector('[data-input="A"]');
-    const inputBButton = lab.querySelector('[data-input="B"]');
-    const gateButtons = [...lab.querySelectorAll("[data-gate]")];
-    const output = lab.querySelector(".logic-output");
-    const outputValue = lab.querySelector(".logic-output-value");
-    const gateSymbol = lab.querySelector(".logic-gate-symbol");
-    const gateCaption = lab.querySelector(".logic-gate-caption");
-    const challengeCount = lab.querySelector(".logic-challenge-count");
-    const challengePrompt = lab.querySelector(".logic-challenge-prompt");
-    const challengeFeedback = lab.querySelector(".logic-challenge-feedback");
-    const verifiedBadge = lab.querySelector(".logic-verified-badge");
-    const wireA = lab.querySelector(".logic-wire-a");
-    const wireB = lab.querySelector(".logic-wire-b");
-    const wireOutput = lab.querySelector(".logic-wire-output");
-
-    if (!inputAButton || !inputBButton || !gateButtons.length || !output || !outputValue
-      || !gateSymbol || !gateCaption || !challengeCount || !challengePrompt
-      || !challengeFeedback || !verifiedBadge || !wireA || !wireB || !wireOutput) return;
-
-    const gates = {
-      AND: { symbol: "A ∧ B", evaluate: (a, b) => a && b },
-      OR: { symbol: "A ∨ B", evaluate: (a, b) => a || b },
-      XOR: { symbol: "A ⊕ B", evaluate: (a, b) => a !== b },
-      NAND: { symbol: "¬(A∧B)", evaluate: (a, b) => !(a && b) },
-      NOT: { symbol: "¬A", evaluate: (a) => !a }
-    };
-    const challenges = [
-      { gate: "AND", a: 1, b: 1, result: 1, prompt: "Challenge 1: Use AND to light the LED only when both inputs are 1." },
-      { gate: "XOR", a: 1, b: 0, result: 1, prompt: "Challenge 2: Use XOR to light the LED when inputs differ (A=1, B=0)." },
-      { gate: "NAND", a: 1, b: 1, result: 0, prompt: "Challenge 3: Use NAND to keep the LED off when A=1 and B=1." }
-    ];
-    let inputA = 0;
-    let inputB = 0;
-    let selectedGate = "AND";
-    let challengeIndex = 0;
-    let pulseTimeout = 0;
-
-    function renderInput(button, name, value, disabled) {
-      button.disabled = disabled;
-      button.classList.toggle("is-on", value === 1);
-      button.classList.toggle("is-disabled", disabled);
-      button.setAttribute("aria-pressed", String(value === 1));
-      button.setAttribute("aria-label", `Input ${name}: ${value}${disabled ? ", disabled for NOT gate" : ""}`);
-      button.querySelector(".logic-switch-readout").textContent = String(value);
-    }
-
-    function renderLab() {
-      const gate = gates[selectedGate];
-      const result = Number(gate.evaluate(Boolean(inputA), Boolean(inputB)));
-      const solved = challenges[challengeIndex];
-
-      renderInput(inputAButton, "A", inputA, false);
-      renderInput(inputBButton, "B", inputB, selectedGate === "NOT");
-      gateButtons.forEach((button) => {
-        button.setAttribute("aria-pressed", String(button.dataset.gate === selectedGate));
-      });
-      gateSymbol.textContent = gate.symbol;
-      gateCaption.textContent = `${selectedGate} GATE`;
-      output.classList.toggle("is-on", result === 1);
-      output.setAttribute("aria-label", `Output ${result}`);
-      outputValue.textContent = String(result);
-      wireA.classList.toggle("is-live", inputA === 1);
-      wireB.classList.toggle("is-live", selectedGate !== "NOT" && inputB === 1);
-      wireOutput.classList.toggle("is-live", result === 1);
-
-      if (solved && selectedGate === solved.gate && inputA === solved.a
-        && inputB === solved.b && result === solved.result) {
-        challengeIndex += 1;
-        clearTimeout(pulseTimeout);
-        output.classList.remove("is-verified");
-        void output.offsetWidth;
-        output.classList.add("is-verified");
-        pulseTimeout = window.setTimeout(() => output.classList.remove("is-verified"), 1400);
-        verifiedBadge.hidden = false;
-        verifiedBadge.textContent = `Circuit Verified! (${challengeIndex}/3)`;
-        challengeFeedback.textContent = challengeIndex === challenges.length
-          ? "Lab complete. All three circuits are verified."
-          : "Correct. The next circuit challenge is unlocked.";
-      }
-
-      challengeCount.textContent = `${challengeIndex} / ${challenges.length}`;
-      challengePrompt.textContent = challenges[challengeIndex]?.prompt ?? "All challenges complete. Keep experimenting with the gates.";
-      if (challengeIndex === 0) challengeFeedback.textContent = "Set the gate and inputs to verify the circuit.";
-    }
-
-    inputAButton.addEventListener("click", () => {
-      inputA = 1 - inputA;
-      renderLab();
-    });
-    inputBButton.addEventListener("click", () => {
-      inputB = 1 - inputB;
-      renderLab();
-    });
-    gateButtons.forEach((button) => {
-      button.addEventListener("click", () => {
-        if (!gates[button.dataset.gate]) return;
-        selectedGate = button.dataset.gate;
-        renderLab();
-      });
-    });
-    renderLab();
-  }
-
   if (menuToggle && nav) {
     menuToggle.addEventListener("click", () => {
       const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
@@ -281,7 +168,6 @@
   initCardEffects();
   initScrollReveal();
   initTypingEffect();
-  initLogicLab();
 
   const board = document.querySelector("#chessboard");
   if (!board) return;
