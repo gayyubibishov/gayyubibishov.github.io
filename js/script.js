@@ -173,311 +173,583 @@
   if (!board) return;
 
   const message = document.querySelector("#game-message");
+  const game = typeof window.Chess === "function" ? new window.Chess() : null;
+  const rankLabels = document.querySelector("#rank-labels");
+  const fileLabels = document.querySelector("#file-labels");
+  const historyList = document.querySelector("#move-history");
+  const moveCount = document.querySelector("#move-count");
+  const moveHistoryPanel = document.querySelector(".move-history-panel");
   const progress = document.querySelector("#progress-bar");
   const progressFill = document.querySelector("#progress-fill");
   const progressPercent = document.querySelector("#progress-percent");
   const unlockCount = document.querySelector("#unlock-count");
-  const soundToggle = document.querySelector("#sound-toggle");
-  const grandmasterBadge = document.querySelector("#grandmaster-badge");
-  const replayButton = document.querySelector("#replay-game");
+  const emptyState = document.querySelector("#milestone-empty");
   const confettiLayer = document.querySelector("#confetti-layer");
+  const botThinking = document.querySelector("#bot-thinking");
+  const turnIndicator = document.querySelector("#turn-indicator");
+  const soundToggle = document.querySelector("#sound-toggle");
+  const capturedPlayer = document.querySelector("#player-captured");
+  const capturedBot = document.querySelector("#bot-captured");
+  const playerAdvantage = document.querySelector("#player-advantage");
+  const botAdvantage = document.querySelector("#bot-advantage");
+  const undoButton = document.querySelector("#undo-move");
+  const newGameButton = document.querySelector("#new-game");
+  const flipButton = document.querySelector("#flip-board");
+  const botName = document.querySelector("#bot-name");
+  const botDescription = document.querySelector("#bot-description");
+  const botRating = document.querySelector("#bot-rating");
+  const botBarRating = document.querySelector("#bot-bar-rating");
+  const grandmasterBadge = document.querySelector("#grandmaster-badge");
   const files = "abcdefgh";
-  const pieceSymbols = {
-    pawn: "♙",
-    knight: "♘",
-    bishop: "♗",
-    rook: "♖",
-    queen: "♕",
-    king: "♔"
+  const glyphs = {
+    w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
+    b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
   };
-  const pieceNames = {
-    pawn: "Pawn",
-    knight: "Knight",
-    bishop: "Bishop",
-    rook: "Rook",
-    queen: "Queen",
-    king: "King"
+  const pieceNames = { k: "King", q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "Pawn" };
+  const pieceValues = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const milestones = {
+    pawn: "pawn",
+    knight: "knight",
+    bishop: "bishop",
+    rook: "rook",
+    queen: "queen",
+    king: "king"
   };
-  const pieces = [
-    { type: "rook", milestone: "rook", row: 7, col: 0 },
-    { type: "knight", milestone: "knight", row: 7, col: 1 },
-    { type: "bishop", milestone: "bishop", row: 7, col: 2 },
-    { type: "queen", milestone: "queen", row: 7, col: 3 },
-    { type: "king", milestone: "king", row: 7, col: 4 },
-    { type: "pawn", milestone: "pawn", row: 6, col: 4 }
+  const difficultySettings = {
+    easy: { name: "Beginner Bot", rating: "300", description: "Mostly random legal moves, with occasional blunders." },
+    medium: { name: "Club Player Bot", rating: "1400", description: "A thoughtful club-level challenge with basic tactics." },
+    difficult: { name: "Master Bot", rating: "2100", description: "A deeper search, sharper tactics, and book openings." }
+  };
+  const openingBook = [
+    ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5"],
+    ["e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6", "Nc3", "a6"],
+    ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Bg5", "Be7"],
+    ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"]
   ];
-  const initialPositions = pieces.map(({ row, col }) => ({ row, col }));
-  let selectedPiece = null;
-  let completed = false;
+  const unlockedMilestones = new Set();
+  let selectedSquare = null;
+  let lastMove = null;
+  let difficulty = "medium";
+  let flipped = false;
   let soundEnabled = true;
+  let isThinking = false;
+  let captureCount = 0;
   let audioContext = null;
-  let celebrationTimer = 0;
-  const unlocked = new Set();
-  const squares = new Map();
+  let botTimer = 0;
+  let confettiTimer = 0;
 
-  function squareKey(row, col) {
-    return `${row},${col}`;
+  if (!game) {
+    message.textContent = "The chess rules engine did not load. Check your connection and reload to play.";
+    document.querySelectorAll(".difficulty-button, .game-control-button").forEach((button) => {
+      button.disabled = true;
+    });
+    return;
   }
 
-  function pieceAt(row, col) {
-    return pieces.find((piece) => piece.row === row && piece.col === col);
+  function currentHistory() {
+    return game.history({ verbose: true });
+  }
+
+  function renderCoordinates() {
+    const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
+    const fileOrder = flipped ? [...files].reverse() : [...files];
+    rankLabels.replaceChildren(...ranks.map((rank) => {
+      const label = document.createElement("span");
+      label.textContent = String(rank);
+      return label;
+    }));
+    fileLabels.replaceChildren(...fileOrder.map((file) => {
+      const label = document.createElement("span");
+      label.textContent = file;
+      return label;
+    }));
+  }
+
+  function legalMovesFrom(square) {
+    return game.moves({ square, verbose: true });
   }
 
   function renderBoard() {
     board.replaceChildren();
-    squares.clear();
+    const position = game.board();
+    const selectedMoves = selectedSquare ? legalMovesFrom(selectedSquare) : [];
+    const ranks = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const columns = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const checkedColor = game.in_check() ? game.turn() : null;
 
-    for (let row = 0; row < 8; row += 1) {
-      for (let col = 0; col < 8; col += 1) {
+    ranks.forEach((row) => {
+      columns.forEach((col) => {
+        const squareName = `${files[col]}${8 - row}`;
+        const piece = position[row][col];
         const square = document.createElement("button");
-        const piece = pieceAt(row, col);
-        const notation = `${files[col]}${8 - row}`;
+        const legalMove = selectedMoves.find((move) => move.to === squareName);
+        const isLastMove = lastMove && (lastMove.from === squareName || lastMove.to === squareName);
         square.type = "button";
         square.className = `square ${(row + col) % 2 === 0 ? "light" : "dark"}`;
-        square.dataset.row = String(row);
-        square.dataset.col = String(col);
-        square.setAttribute("aria-label", piece ? `${pieceNames[piece.type]} on ${notation}` : `Empty square ${notation}`);
+        square.dataset.square = squareName;
+        square.setAttribute("aria-label", piece
+          ? `${piece.color === "w" ? "White" : "Black"} ${pieceNames[piece.type]} on ${squareName}`
+          : `Empty square ${squareName}`);
+
+        if (piece && piece.color === "w" && game.turn() === "w" && !game.game_over()) {
+          square.setAttribute("aria-label", `${square.getAttribute("aria-label")}. Select to show legal moves.`);
+        }
+        if (selectedSquare === squareName) square.classList.add("selected");
+        if (legalMove) {
+          square.classList.add("legal-target");
+          if (legalMove.captured || legalMove.flags.includes("e")) square.classList.add("capture-target");
+        }
+        if (isLastMove) square.classList.add("last-move");
+        if (piece && piece.type === "k" && piece.color === checkedColor) square.classList.add("in-check");
+        square.disabled = isThinking || game.turn() !== "w" || game.game_over();
 
         if (piece) {
           const glyph = document.createElement("span");
-          glyph.className = "piece-glyph";
-          glyph.textContent = pieceSymbols[piece.type];
+          glyph.className = piece.color === "b" ? "piece-glyph black-piece" : "piece-glyph";
+          glyph.textContent = glyphs[piece.color][piece.type];
           glyph.setAttribute("aria-hidden", "true");
           square.append(glyph);
         }
-
         board.append(square);
-        squares.set(squareKey(row, col), square);
-      }
-    }
-
-    updateHighlights();
-  }
-
-  function isInside(row, col) {
-    return row >= 0 && row < 8 && col >= 0 && col < 8;
-  }
-
-  function isPathClear(piece, targetRow, targetCol) {
-    const rowStep = Math.sign(targetRow - piece.row);
-    const colStep = Math.sign(targetCol - piece.col);
-    let row = piece.row + rowStep;
-    let col = piece.col + colStep;
-
-    while (row !== targetRow || col !== targetCol) {
-      if (pieceAt(row, col)) return false;
-      row += rowStep;
-      col += colStep;
-    }
-    return true;
-  }
-
-  function canMove(piece, targetRow, targetCol) {
-    const rowDelta = targetRow - piece.row;
-    const colDelta = targetCol - piece.col;
-    const absRow = Math.abs(rowDelta);
-    const absCol = Math.abs(colDelta);
-
-    if (!isInside(targetRow, targetCol) || pieceAt(targetRow, targetCol)) return false;
-
-    switch (piece.type) {
-      case "pawn":
-        if (colDelta !== 0 || rowDelta >= 0) return false;
-        if (rowDelta === -1) return true;
-        return piece.row === 6 && rowDelta === -2 && !pieceAt(piece.row - 1, piece.col);
-      case "knight":
-        return (absRow === 2 && absCol === 1) || (absRow === 1 && absCol === 2);
-      case "bishop":
-        return absRow === absCol && isPathClear(piece, targetRow, targetCol);
-      case "rook":
-        return (rowDelta === 0 || colDelta === 0) && isPathClear(piece, targetRow, targetCol);
-      case "queen":
-        return (rowDelta === 0 || colDelta === 0 || absRow === absCol) && isPathClear(piece, targetRow, targetCol);
-      case "king":
-        return Math.max(absRow, absCol) === 1;
-      default:
-        return false;
-    }
-  }
-
-  function legalTargets(piece) {
-    const targets = [];
-    for (let row = 0; row < 8; row += 1) {
-      for (let col = 0; col < 8; col += 1) {
-        if (canMove(piece, row, col)) targets.push(squareKey(row, col));
-      }
-    }
-    return targets;
-  }
-
-  function updateHighlights() {
-    board.querySelectorAll(".square").forEach((square) => {
-      square.classList.remove("selected", "legal-target");
-      const row = Number(square.dataset.row);
-      const col = Number(square.dataset.col);
-      if (selectedPiece && selectedPiece.row === row && selectedPiece.col === col) {
-        square.classList.add("selected");
-      }
+      });
     });
 
-    if (selectedPiece) {
-      legalTargets(selectedPiece).forEach((key) => squares.get(key).classList.add("legal-target"));
+    renderCoordinates();
+  }
+
+  function renderMoveHistory() {
+    const history = currentHistory();
+    historyList.replaceChildren();
+    const fullMoves = Math.ceil(history.length / 2);
+    moveCount.textContent = `${fullMoves} ${fullMoves === 1 ? "MOVE" : "MOVES"}`;
+    if (!history.length) {
+      const empty = document.createElement("li");
+      empty.className = "history-empty";
+      empty.textContent = "Moves will appear here.";
+      historyList.append(empty);
+      return;
     }
+
+    for (let index = 0; index < history.length; index += 2) {
+      const row = document.createElement("li");
+      const number = document.createElement("span");
+      const whiteMove = document.createElement("span");
+      const blackMove = document.createElement("span");
+      number.className = "history-number";
+      number.textContent = `${Math.floor(index / 2) + 1}.`;
+      whiteMove.textContent = history[index].san;
+      if (index + 1 < history.length) blackMove.textContent = history[index + 1].san;
+      if (index + 2 >= history.length) row.classList.add("is-latest");
+      row.append(number, whiteMove, blackMove);
+      historyList.append(row);
+    }
+    historyList.scrollTop = historyList.scrollHeight;
+  }
+
+  function renderCapturedPieces() {
+    const history = currentHistory();
+    const whiteCaptured = history.filter((move) => move.color === "w" && move.captured);
+    const blackCaptured = history.filter((move) => move.color === "b" && move.captured);
+    capturedPlayer.textContent = whiteCaptured.map((move) => glyphs.b[move.captured]).join("");
+    capturedBot.textContent = blackCaptured.map((move) => glyphs.w[move.captured]).join("");
+    capturedPlayer.setAttribute("aria-label", `Your captured pieces: ${whiteCaptured.length}`);
+    capturedBot.setAttribute("aria-label", `Bot captured pieces: ${blackCaptured.length}`);
+
+    const whiteAdvantage = whiteCaptured.reduce((sum, move) => sum + pieceValues[move.captured], 0)
+      - blackCaptured.reduce((sum, move) => sum + pieceValues[move.captured], 0);
+    const blackAdvantage = -whiteAdvantage;
+    playerAdvantage.hidden = whiteAdvantage < 100;
+    botAdvantage.hidden = blackAdvantage < 100;
+    if (whiteAdvantage > 0) playerAdvantage.textContent = `+${Math.floor(whiteAdvantage / 100)}`;
+    if (blackAdvantage > 0) botAdvantage.textContent = `+${Math.floor(blackAdvantage / 100)}`;
+  }
+
+  function updateProgress() {
+    const count = unlockedMilestones.size;
+    const percent = Math.round((count / 6) * 100);
+    progress.setAttribute("aria-valuenow", String(count));
+    progressFill.style.width = `${percent}%`;
+    progressPercent.textContent = `${percent}%`;
+    unlockCount.textContent = `${String(count).padStart(2, "0")} / 06`;
+    emptyState.hidden = count > 0;
+  }
+
+  function launchConfetti(count) {
+    if (reducedMotion) return;
+    confettiLayer.replaceChildren();
+    for (let index = 0; index < count; index += 1) {
+      const particle = document.createElement("span");
+      particle.className = "confetti-particle";
+      particle.style.setProperty("--particle-size", `${4 + Math.random() * 5}px`);
+      particle.style.setProperty("--particle-x", `${Math.round((Math.random() - 0.5) * 400)}px`);
+      particle.style.setProperty("--particle-y", `${Math.round((Math.random() - 0.55) * 320)}px`);
+      particle.style.setProperty("--particle-rotation", `${Math.round(Math.random() * 720 - 360)}deg`);
+      particle.style.setProperty("--particle-delay", `${Math.random() * 160}ms`);
+      confettiLayer.append(particle);
+    }
+    window.clearTimeout(confettiTimer);
+    confettiTimer = window.setTimeout(() => confettiLayer.replaceChildren(), 2200);
+  }
+
+  function unlockMilestone(key, withEffects = true) {
+    if (unlockedMilestones.has(key)) return;
+    unlockedMilestones.add(key);
+    const card = document.querySelector(`[data-milestone="${key}"]`);
+    if (card) {
+      card.hidden = false;
+      card.classList.add("is-unlocked");
+      const lock = card.querySelector(".milestone-lock");
+      lock.textContent = "✓";
+      lock.setAttribute("aria-label", "Unlocked");
+    }
+    updateProgress();
+    if (withEffects) {
+      launchConfetti(18);
+      playSound("unlock");
+    }
+  }
+
+  function unlockAllMilestones() {
+    Object.keys(milestones).forEach((key) => unlockMilestone(key, false));
   }
 
   function playSound(type) {
     if (!soundEnabled) return;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
-
     if (!audioContext) audioContext = new AudioContext();
+
     const context = audioContext;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const isUnlock = type === "unlock";
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(isUnlock ? 660 : 430, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(isUnlock ? 990 : 540, context.currentTime + (isUnlock ? 0.12 : 0.08));
-    gain.gain.setValueAtTime(isUnlock ? 0.07 : 0.035, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + (isUnlock ? 0.2 : 0.13));
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + (isUnlock ? 0.2 : 0.13));
+    const notes = {
+      move: [430, 520],
+      capture: [310, 620],
+      check: [640, 860],
+      gameover: [760, 580, 420],
+      unlock: [660, 990]
+    }[type];
+    notes.forEach((frequency, index) => {
+      const start = context.currentTime + index * 0.085;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = type === "capture" ? "triangle" : "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(type === "move" ? 0.025 : 0.045, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.12);
+    });
   }
 
-  function celebrateCompletion() {
-    if (completed) return;
-    completed = true;
-    grandmasterBadge.hidden = false;
-    message.textContent = "Grandmaster rank unlocked! Every profile milestone is revealed.";
-    if (confettiLayer) {
-      confettiLayer.replaceChildren();
-      for (let index = 0; index < 48; index += 1) {
-        const particle = document.createElement("span");
-        particle.className = "confetti-particle";
-        particle.style.setProperty("--particle-size", `${4 + Math.random() * 5}px`);
-        particle.style.setProperty("--particle-x", `${Math.round((Math.random() - 0.5) * 380)}px`);
-        particle.style.setProperty("--particle-y", `${Math.round((Math.random() - 0.55) * 290)}px`);
-        particle.style.setProperty("--particle-rotation", `${Math.round(Math.random() * 720 - 360)}deg`);
-        particle.style.setProperty("--particle-delay", `${Math.random() * 160}ms`);
-        confettiLayer.append(particle);
+  function evaluatePosition() {
+    if (game.in_checkmate()) return game.turn() === "w" ? -100000 : 100000;
+    if (game.in_draw()) return 0;
+
+    const position = game.board();
+    let score = 0;
+    let nonPawnMaterial = 0;
+    position.flat().forEach((piece) => {
+      if (piece && piece.type !== "p" && piece.type !== "k") nonPawnMaterial += pieceValues[piece.type];
+    });
+    position.forEach((rank, row) => {
+      rank.forEach((piece, col) => {
+        if (!piece) return;
+        const center = Math.max(0, 7 - Math.abs(3.5 - row) - Math.abs(3.5 - col));
+        const advancement = piece.color === "w" ? 6 - row : row - 1;
+        let positional = 0;
+        if (piece.type === "p") positional = center * 3 + advancement * 5;
+        if (piece.type === "n") positional = center * 10;
+        if (piece.type === "b") positional = center * 5;
+        if (piece.type === "r") positional = advancement * 2;
+        if (piece.type === "q") positional = center * 2;
+        if (piece.type === "k") positional = nonPawnMaterial < 2600 ? center * 10 : -center * 8;
+        const value = pieceValues[piece.type] + positional;
+        score += piece.color === "w" ? value : -value;
+      });
+    });
+    return score;
+  }
+
+  function orderMoves(moves) {
+    return moves.sort((a, b) => moveOrder(b) - moveOrder(a));
+  }
+
+  function moveOrder(move) {
+    if (move.captured) return pieceValues[move.captured] * 10 - pieceValues[move.piece];
+    if (move.promotion) return pieceValues[move.promotion] + 800;
+    return 0;
+  }
+
+  function minimax(depth, alpha, beta) {
+    if (depth === 0 || game.game_over()) return evaluatePosition();
+    const moves = orderMoves(game.moves({ verbose: true }));
+    const isWhite = game.turn() === "w";
+    let best = isWhite ? -Infinity : Infinity;
+    for (const move of moves) {
+      game.move({ from: move.from, to: move.to, promotion: move.promotion || "q" });
+      const score = minimax(depth - 1, alpha, beta);
+      game.undo();
+      if (isWhite) {
+        best = Math.max(best, score);
+        alpha = Math.max(alpha, best);
+      } else {
+        best = Math.min(best, score);
+        beta = Math.min(beta, best);
       }
-      window.clearTimeout(celebrationTimer);
-      celebrationTimer = window.setTimeout(() => confettiLayer.replaceChildren(), 2200);
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+
+  function easyBotMove(moves) {
+    if (Math.random() >= 0.2) return moves[Math.floor(Math.random() * moves.length)];
+    const safeMoves = [];
+    moves.forEach((move) => {
+      game.move({ from: move.from, to: move.to, promotion: move.promotion || "q" });
+      const whiteReplies = game.moves({ verbose: true });
+      const allowsMate = whiteReplies.some((reply) => {
+        game.move({ from: reply.from, to: reply.to, promotion: reply.promotion || "q" });
+        const isMate = game.in_checkmate();
+        game.undo();
+        return isMate;
+      });
+      game.undo();
+      if (!allowsMate) safeMoves.push(move);
+    });
+    const pool = safeMoves.length ? safeMoves : moves;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function bookMove(moves) {
+    const history = game.history();
+    const candidates = openingBook
+      .filter((line) => history.length < line.length && history.every((san, index) => san === line[index]))
+      .map((line) => line[history.length]);
+    const available = moves.filter((move) => candidates.includes(move.san));
+    return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+  }
+
+  function chooseBotMove() {
+    const moves = game.moves({ verbose: true });
+    if (!moves.length) return null;
+    if (difficulty === "easy") return easyBotMove(moves);
+    if (difficulty === "difficult") {
+      const opening = bookMove(moves);
+      if (opening) return opening;
+    }
+
+    const depth = difficulty === "medium" ? 2 : 3;
+    let bestScore = Infinity;
+    let beta = Infinity;
+    let bestMoves = [];
+    orderMoves(moves).forEach((move) => {
+      game.move({ from: move.from, to: move.to, promotion: move.promotion || "q" });
+      const score = minimax(depth - 1, -Infinity, beta);
+      game.undo();
+      if (score < bestScore) {
+        bestScore = score;
+        bestMoves = [move];
+      } else if (score === bestScore) {
+        bestMoves.push(move);
+      }
+      beta = Math.min(beta, bestScore);
+    });
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  }
+
+  function updatePlayerMilestones(move) {
+    if (move.captured) {
+      captureCount += 1;
+      unlockMilestone("bishop");
+      if (captureCount >= 2) unlockMilestone("rook");
+      if (captureCount >= 4) unlockMilestone("queen");
+    }
+    if (game.in_check() && game.turn() === "b") unlockMilestone("knight");
+  }
+
+  function updateStatus() {
+    if (game.in_checkmate()) {
+      const playerWon = game.turn() === "b";
+      message.textContent = playerWon ? "Checkmate! You win—Grandmaster Rank unlocked." : "Checkmate. Gayyub Bot wins this game.";
+      if (playerWon) {
+        unlockAllMilestones();
+        grandmasterBadge.hidden = false;
+        launchConfetti(56);
+      }
+      playSound("gameover");
+      return true;
+    }
+    if (game.in_stalemate()) {
+      message.textContent = "Draw by stalemate.";
+      playSound("gameover");
+      return true;
+    }
+    if (game.in_threefold_repetition()) {
+      message.textContent = "Draw by threefold repetition.";
+      playSound("gameover");
+      return true;
+    }
+    if (game.in_draw()) {
+      message.textContent = "The game is drawn.";
+      playSound("gameover");
+      return true;
+    }
+    if (game.in_check()) {
+      message.textContent = game.turn() === "b" ? "Check—Gayyub Bot is in check." : "Check—your king is under attack.";
+      playSound("check");
+      return false;
+    }
+    return false;
+  }
+
+  function updateTurnIndicator() {
+    if (isThinking) {
+      turnIndicator.innerHTML = '<span class="status-dot"></span> BOT THINKING';
+    } else if (game.game_over()) {
+      turnIndicator.innerHTML = '<span class="status-dot"></span> GAME OVER';
+    } else {
+      turnIndicator.innerHTML = game.turn() === "w"
+        ? '<span class="status-dot"></span> YOUR MOVE'
+        : '<span class="status-dot"></span> GAYYUB BOT';
     }
   }
 
-  function resetGame() {
-    pieces.forEach((piece, index) => {
-      piece.row = initialPositions[index].row;
-      piece.col = initialPositions[index].col;
+  function updateControls() {
+    undoButton.disabled = isThinking || currentHistory().length === 0;
+    board.querySelectorAll(".square").forEach((square) => {
+      square.disabled = isThinking || game.turn() !== "w" || game.game_over();
     });
-    selectedPiece = null;
-    completed = false;
-    unlocked.clear();
-    grandmasterBadge.hidden = true;
-    document.querySelectorAll(".milestone-card").forEach((card) => {
-      card.hidden = true;
-      card.classList.remove("is-unlocked");
-      const lock = card.querySelector(".milestone-lock");
-      if (lock) {
-        lock.textContent = "◇";
-        lock.setAttribute("aria-label", "Locked");
-      }
-    });
-    document.querySelector("#milestone-empty").hidden = false;
-    progress.setAttribute("aria-valuenow", "0");
-    progressFill.style.width = "0%";
-    progressPercent.textContent = "0%";
-    unlockCount.textContent = "00 / 06";
-    if (confettiLayer) {
-      window.clearTimeout(celebrationTimer);
-      celebrationTimer = 0;
-      confettiLayer.replaceChildren();
-    }
-    message.textContent = "Choose a piece to make your first move.";
+    botThinking.hidden = !isThinking;
+    updateTurnIndicator();
+  }
+
+  function renderGame() {
     renderBoard();
+    renderMoveHistory();
+    renderCapturedPieces();
+    updateProgress();
+    updateControls();
   }
 
-  function unlockMilestone(piece) {
-    if (unlocked.has(piece.milestone)) return false;
+  function finishMove(move, playerMove) {
+    lastMove = move;
+    selectedSquare = null;
+    renderGame();
+    if (playerMove) updatePlayerMilestones(move);
+    const isOver = updateStatus();
+    renderGame();
+    if (isOver) return;
+    if (game.turn() === "b") scheduleBotMove();
+  }
 
-    unlocked.add(piece.milestone);
-    const card = document.querySelector(`[data-milestone="${piece.milestone}"]`);
-    if (card) {
-      card.hidden = false;
-      card.classList.add("is-unlocked");
-      const lock = card.querySelector(".milestone-lock");
-      if (lock) {
-        lock.textContent = "✓";
-        lock.setAttribute("aria-label", "Unlocked");
+  function scheduleBotMove() {
+    isThinking = true;
+    selectedSquare = null;
+    message.textContent = "Gayyub Bot is considering its next move.";
+    renderGame();
+    botTimer = window.setTimeout(() => {
+      if (game.game_over()) {
+        isThinking = false;
+        renderGame();
+        return;
       }
-    }
-    const emptyState = document.querySelector("#milestone-empty");
-    if (emptyState) emptyState.hidden = true;
-
-    const count = unlocked.size;
-    const percentage = Math.round((count / pieces.length) * 100);
-    progress.setAttribute("aria-valuenow", String(count));
-    progressFill.style.width = `${percentage}%`;
-    progressPercent.textContent = `${percentage}%`;
-    unlockCount.textContent = `${String(count).padStart(2, "0")} / 06`;
-    playSound("unlock");
-    if (count === pieces.length) celebrateCompletion();
-    return true;
+      const move = chooseBotMove();
+      isThinking = false;
+      if (!move) {
+        updateStatus();
+        renderGame();
+        return;
+      }
+      const playedMove = game.move({ from: move.from, to: move.to, promotion: move.promotion || "q" });
+      playSound(playedMove.captured ? "capture" : "move");
+      finishMove(playedMove, false);
+      if (!game.game_over()) message.textContent = game.in_check() ? "Your king is in check." : "Your move.";
+    }, 300 + Math.floor(Math.random() * 201));
   }
 
-  if (soundToggle) {
-    soundToggle.addEventListener("click", () => {
-      soundEnabled = !soundEnabled;
-      soundToggle.setAttribute("aria-pressed", String(soundEnabled));
-      soundToggle.setAttribute("aria-label", soundEnabled ? "Mute sound effects" : "Unmute sound effects");
-      soundToggle.textContent = soundEnabled ? "SOUND ON" : "SOUND OFF";
-    });
-  }
-  if (replayButton) replayButton.addEventListener("click", resetGame);
-
-  board.addEventListener("click", (event) => {
+  function handleSquareClick(event) {
     const square = event.target.closest(".square");
-    if (!square) return;
+    if (!square || isThinking || game.game_over() || game.turn() !== "w") return;
+    const target = square.dataset.square;
+    const piece = game.get(target);
 
-    const row = Number(square.dataset.row);
-    const col = Number(square.dataset.col);
-    const piece = pieceAt(row, col);
-
-    if (piece) {
-      selectedPiece = piece;
-      const wasNew = unlockMilestone(piece);
-      message.textContent = completed
-        ? "Grandmaster rank unlocked! Every profile milestone is revealed."
-        : wasNew
-          ? `${pieceNames[piece.type]} milestone unlocked. Choose a highlighted square to move.`
-          : `${pieceNames[piece.type]} selected. Choose a highlighted square to move.`;
-      updateHighlights();
+    if (selectedSquare === target) {
+      selectedSquare = null;
+      renderBoard();
       return;
     }
-
-    if (!selectedPiece) {
-      message.textContent = "Choose one of the pieces to unlock its profile milestone.";
+    if (piece && piece.color === "w") {
+      selectedSquare = target;
+      renderBoard();
       return;
     }
+    if (!selectedSquare) return;
 
-    if (!canMove(selectedPiece, row, col)) {
-      message.textContent = "That square isn’t a legal move for this piece. Try a highlighted square.";
+    const move = game.move({ from: selectedSquare, to: target, promotion: "q" });
+    if (!move) {
+      message.textContent = "That is not a legal move.";
       return;
     }
+    playSound(move.captured ? "capture" : "move");
+    finishMove(move, true);
+  }
 
-    const pieceName = pieceNames[selectedPiece.type];
-    selectedPiece.row = row;
-    selectedPiece.col = col;
-    selectedPiece = null;
-    playSound("move");
+  function setDifficulty(nextDifficulty) {
+    difficulty = nextDifficulty;
+    const setting = difficultySettings[difficulty];
+    botName.textContent = setting.name;
+    botDescription.textContent = setting.description;
+    botRating.innerHTML = `${setting.rating} <small>ELO</small>`;
+    botBarRating.textContent = `${setting.rating} ELO`;
+    document.querySelectorAll(".difficulty-button").forEach((button) => {
+      const isActive = button.dataset.difficulty === difficulty;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+  }
+
+  function newGame() {
+    window.clearTimeout(botTimer);
+    isThinking = false;
+    selectedSquare = null;
+    lastMove = null;
+    captureCount = 0;
+    game.reset();
+    grandmasterBadge.hidden = unlockedMilestones.size < 6;
+    confettiLayer.replaceChildren();
+    message.textContent = "New game ready. Your turn as White.";
+    renderGame();
+  }
+
+  function undoMove() {
+    if (isThinking || !currentHistory().length) return;
+    game.undo();
+    if (game.turn() === "b" && currentHistory().length) game.undo();
+    selectedSquare = null;
+    const history = currentHistory();
+    lastMove = history.length ? history[history.length - 1] : null;
+    message.textContent = "Move undone. Your turn.";
+    renderGame();
+  }
+
+  board.addEventListener("click", handleSquareClick);
+  newGameButton.addEventListener("click", newGame);
+  undoButton.addEventListener("click", undoMove);
+  flipButton.addEventListener("click", () => {
+    flipped = !flipped;
+    flipButton.setAttribute("aria-pressed", String(flipped));
     renderBoard();
-    message.textContent = unlocked.size === pieces.length
-      ? "Profile complete—every milestone is unlocked. Well played."
-      : `${pieceName} moved to ${files[col]}${8 - row}. Pick another piece to keep exploring.`;
+  });
+  document.querySelectorAll(".difficulty-button").forEach((button) => {
+    button.addEventListener("click", () => setDifficulty(button.dataset.difficulty));
+  });
+  soundToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.setAttribute("aria-label", soundEnabled ? "Mute sound effects" : "Unmute sound effects");
+    soundToggle.textContent = soundEnabled ? "Sound on" : "Sound off";
   });
 
-  renderBoard();
+  renderGame();
 })();

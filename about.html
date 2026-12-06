@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101311">
-  <meta name="description" content="Meet Gayyub Ibishov, an ADA University Electrical Engineering student, and unlock his profile on an interactive chessboard.">
-  <title>About & Chess Profile | Gayyub Ibishov</title>
+  <meta name="description" content="Meet Gayyub Ibishov and play a full game of chess against his 300, 1400, or 2100 ELO profile bot.">
+  <title>About & Play vs. Gayyub Bot | Gayyub Ibishov</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" defer></script>
   <script src="js/script.js" defer></script>
 </head>
 <body>
@@ -68,40 +69,74 @@
       <section class="chess-game-section" id="chess-game">
         <div class="section-wrap">
           <div class="game-heading">
-            <div><p class="eyebrow"><span class="eyebrow-rule"></span> INTERACTIVE PROFILE · +10% BONUS FEATURE</p><h2>Unlock the<br><span class="title-accent">Grandmaster’s Profile.</span></h2></div>
-            <p class="game-intro">Every piece has a story. Select one to reveal a profile milestone, then move it to explore the board. Collect all six to complete the profile.</p>
+            <div><p class="eyebrow"><span class="eyebrow-rule"></span> LIVE CHESS · PLAY AS WHITE</p><h2>Play vs.<br><span class="title-accent">Gayyub Bot.</span></h2></div>
+            <p class="game-intro">Choose a rival and play a full game of chess. Legal moves, captures, checks, and game endings are handled by the chess rules engine.</p>
           </div>
-          <div class="game-layout">
+          <div class="bot-selector">
+            <div class="bot-profile">
+              <span class="bot-avatar" aria-hidden="true">♞</span>
+              <div class="bot-profile-copy"><p class="bot-eyebrow">YOUR OPPONENT</p><h3 id="bot-name">Club Player Bot</h3><p id="bot-description">A thoughtful club-level challenge with basic tactics.</p></div>
+              <span class="bot-rating" id="bot-rating">1400 <small>ELO</small></span>
+            </div>
+            <div class="difficulty-selector" role="group" aria-label="Bot difficulty">
+              <button class="difficulty-button" type="button" data-difficulty="easy" aria-pressed="false"><span>EASY</span><strong>300</strong></button>
+              <button class="difficulty-button is-active" type="button" data-difficulty="medium" aria-pressed="true"><span>MEDIUM</span><strong>1400</strong></button>
+              <button class="difficulty-button" type="button" data-difficulty="difficult" aria-pressed="false"><span>DIFFICULT</span><strong>2100</strong></button>
+            </div>
+          </div>
+          <div class="game-layout chess-game-layout">
             <div class="board-panel">
-              <div class="board-topline"><span>GI · PROFILE BOARD</span><div class="board-controls"><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute sound effects">SOUND ON</button><span class="board-live"><span class="status-dot"></span> YOUR MOVE</span></div></div>
+              <div class="player-bar bot-player-bar">
+                <span class="player-avatar bot-player-avatar" aria-hidden="true">♟</span>
+                <span class="player-name-wrap"><strong>Gayyub Bot</strong><small id="bot-bar-rating">1400 ELO</small></span>
+                <span class="captured-pieces" id="bot-captured" aria-label="Bot captured pieces"></span>
+                <span class="material-advantage" id="bot-advantage" hidden></span>
+              </div>
+              <div class="board-topline"><span>GI · LIVE MATCH</span><span class="board-live" id="turn-indicator"><span class="status-dot"></span> YOUR MOVE</span></div>
+              <p class="bot-thinking" id="bot-thinking" role="status" hidden><span class="thinking-dots" aria-hidden="true"></span> Bot is thinking...</p>
               <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
               <div class="board-frame">
-                <div class="rank-labels" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
-                <div class="chessboard" id="chessboard" role="group" aria-label="Interactive chessboard. Select a piece to unlock its milestone, then choose a highlighted square to move it."></div>
-                <div class="file-labels" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+                <div class="rank-labels" id="rank-labels" aria-hidden="true"></div>
+                <div class="chessboard" id="chessboard" role="group" aria-label="Chessboard. You are playing White. Select a piece, then select a highlighted legal move."></div>
+                <div class="file-labels" id="file-labels" aria-hidden="true"></div>
               </div>
-              <div class="board-instructions"><span><i class="legend-piece">♙</i> Select a piece to reveal its card</span><span><i class="legend-square"></i> Highlighted squares are legal moves</span></div>
-              <p class="game-message" id="game-message" role="status" aria-live="polite">Choose a piece to make your first move.</p>
+              <div class="player-bar human-player-bar">
+                <span class="player-avatar human-player-avatar" aria-hidden="true">♙</span>
+                <span class="player-name-wrap"><strong>You</strong><small>WHITE</small></span>
+                <span class="captured-pieces" id="player-captured" aria-label="Your captured pieces"></span>
+                <span class="material-advantage" id="player-advantage" hidden></span>
+              </div>
+              <p class="game-message" id="game-message" role="status" aria-live="polite">Your turn. Select a white piece to see its legal moves.</p>
+              <div class="game-controls" aria-label="Game controls">
+                <button class="game-control-button control-primary" id="new-game" type="button">New game</button>
+                <button class="game-control-button" id="undo-move" type="button" disabled>Undo move</button>
+                <button class="game-control-button" id="flip-board" type="button" aria-pressed="false">Flip board</button>
+                <button class="game-control-button sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute sound effects">Sound on</button>
+              </div>
             </div>
-            <aside class="unlock-panel" aria-label="Profile milestone progress">
-              <div class="unlock-top"><span class="eyebrow">PROFILE PROGRESS</span><span id="unlock-count">00 / 06</span></div>
-              <div class="progress-track" role="progressbar" aria-label="Profile milestones unlocked" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
-              <p class="progress-caption"><strong id="progress-percent">0%</strong> <span>UNLOCKED</span></p>
-              <div class="grandmaster-badge" id="grandmaster-badge" hidden>
-                <span class="grandmaster-emblem" aria-hidden="true">♛</span>
-                <div><p>GRANDMASTER RANK UNLOCKED</p><span>Every profile milestone revealed.</span></div>
-                <button class="replay-button" id="replay-game" type="button">Replay board <span aria-hidden="true">↻</span></button>
-              </div>
-              <div class="milestone-list" id="milestone-list">
-                <p class="milestone-empty" id="milestone-empty">Six milestones are on the board. Select a piece to reveal the first.</p>
+            <aside class="game-side-panel" aria-label="Move history and profile milestones">
+              <section class="move-history-panel" aria-label="Move history">
+                <div class="side-panel-heading"><span>MOVE HISTORY</span><span id="move-count">0 PLY</span></div>
+                <ol class="move-history" id="move-history" aria-live="off"><li class="history-empty">Moves will appear here.</li></ol>
+              </section>
+              <section class="unlock-panel" aria-label="Profile milestones">
+                <div class="unlock-top"><span class="eyebrow">PROFILE MILESTONES</span><span id="unlock-count">00 / 06</span></div>
+                <div class="progress-track" role="progressbar" aria-label="Profile milestones unlocked" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+                <p class="progress-caption"><strong id="progress-percent">0%</strong> <span>UNLOCKED</span></p>
+                <div class="grandmaster-badge" id="grandmaster-badge" hidden>
+                  <span class="grandmaster-emblem" aria-hidden="true">♛</span>
+                  <div><p>GRANDMASTER RANK UNLOCKED</p><span>You won the match.</span></div>
+                </div>
+                <div class="milestone-list" id="milestone-list">
+                <p class="milestone-empty" id="milestone-empty">Put the bot in check, capture pieces, or win to unlock milestones.</p>
                 <article class="milestone-card" data-milestone="pawn" hidden><span class="milestone-piece">♙</span><div><p class="milestone-type">THE FOUNDATION</p><h3>ADA University</h3><p>Year 2 Electrical Engineering track—building a strong base in engineering fundamentals.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
                 <article class="milestone-card" data-milestone="knight" hidden><span class="milestone-piece">♘</span><div><p class="milestone-type">THE CODE</p><h3>C & Python</h3><p>Programming practice in C and Python, with a focus on understanding how the pieces fit.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
                 <article class="milestone-card" data-milestone="bishop" hidden><span class="milestone-piece">♗</span><div><p class="milestone-type">THE CIRCUIT</p><h3>Digital electronics</h3><p>Hands-on logic gate design and breadboard circuit prototyping.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
                 <article class="milestone-card" data-milestone="rook" hidden><span class="milestone-piece">♖</span><div><p class="milestone-type">THE OUTREACH</p><h3>Hour of Code</h3><p>Sharing introductory programming and computational thinking with students.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
                 <article class="milestone-card" data-milestone="queen" hidden><span class="milestone-piece">♕</span><div><p class="milestone-type">THE LANGUAGES</p><h3>Multilingual communication</h3><p>Azerbaijani, English, Turkish, and Russian help me meet people where they are.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
                 <article class="milestone-card" data-milestone="king" hidden><span class="milestone-piece">♔</span><div><p class="milestone-type">THE PRACTICE</p><h3>Build, test, repeat</h3><p>Projects in robotics and electronics turn classroom concepts into working prototypes.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
-              </div>
-              <p class="game-footnote"><span aria-hidden="true">✦</span> No timer, no checkmate—just a closer look at how I work.</p>
+                </div>
+              </section>
             </aside>
           </div>
         </div>
