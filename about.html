@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101311">
+  <meta name="description" content="Meet Gayyub Ibishov, an ADA University Electrical Engineering student, and unlock his profile on an interactive chessboard.">
+  <title>About & Chess Profile | Gayyub Ibishov</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/script.js" defer></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="wordmark" href="index.html" aria-label="Gayyub Ibishov home"><span class="wordmark-mark">♜</span><span>GI<span class="wordmark-period">.</span></span></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation"><span></span><span></span></button>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a class="nav-link" href="index.html">Home <span>01</span></a>
+        <a class="nav-link is-current" href="about.html" aria-current="page">About <span>02</span></a>
+        <a class="nav-link" href="projects.html">Projects <span>03</span></a>
+      </nav>
+      <a class="header-note" href="#chess-game"><span class="status-dot"></span> Profile in play</a>
+    </header>
+
+    <main>
+      <section class="page-hero section-wrap">
+        <p class="eyebrow"><span class="eyebrow-rule"></span> 02 / THE PLAYER</p>
+        <h1>Learning the<br><span class="title-accent">whole board.</span></h1>
+        <p class="page-intro">A little about the person behind the circuits, the code, and the next move.</p>
+      </section>
+
+      <section class="about-story section-wrap">
+        <div class="section-index">A NOTE ON MY GAME</div>
+        <div class="story-layout">
+          <div class="story-heading"><span class="story-ornament" aria-hidden="true">♘</span><h2>Curious by<br><span class="serif-accent">construction.</span></h2></div>
+          <div class="story-copy">
+            <p>I’m an Electrical Engineering undergraduate at ADA University in Baku. I’m drawn to the point where theory becomes something you can test: a circuit that behaves as expected, a program that solves a real problem, or a robot that follows its own path.</p>
+            <p>So far, that has meant writing programs in C and Python, prototyping digital logic on a breadboard, and working on projects with people beyond the classroom. I value patient experimentation—trace the signal, check the assumption, try again.</p>
+            <p>I’m still early in the game, and that’s part of the appeal. Every new concept gives me another way to connect the pieces.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-facts section-wrap">
+        <div class="fact-column">
+          <p class="eyebrow">THE FORMATION</p>
+          <h2>Where I’m<br><span class="serif-accent">building from.</span></h2>
+          <div class="education-card">
+            <span class="fact-symbol" aria-hidden="true">♙</span>
+            <div><p class="fact-label">EDUCATION</p><h3>ADA University</h3><p>Electrical Engineering undergraduate<br>Baku, Azerbaijan</p></div>
+            <span class="fact-year">CURRENT</span>
+          </div>
+        </div>
+        <div class="fact-column">
+          <p class="eyebrow">TOOLS & LANGUAGES</p>
+          <h2>More than<br><span class="serif-accent">one way to connect.</span></h2>
+          <div class="skill-list">
+            <div class="skill-row"><span>01</span><div><h3>Programming</h3><p>C · Python</p></div><b>CODE</b></div>
+            <div class="skill-row"><span>02</span><div><h3>Digital electronics</h3><p>Breadboard prototyping · Logic gates</p></div><b>BUILD</b></div>
+            <div class="skill-row"><span>03</span><div><h3>Languages</h3><p>Azerbaijani (native) · English (advanced)<br>Turkish (good) · Russian (intermediate)</p></div><b>CONNECT</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chess-game-section" id="chess-game">
+        <div class="section-wrap">
+          <div class="game-heading">
+            <div><p class="eyebrow"><span class="eyebrow-rule"></span> INTERACTIVE PROFILE · +10% BONUS FEATURE</p><h2>Unlock the<br><span class="title-accent">Grandmaster’s Profile.</span></h2></div>
+            <p class="game-intro">Every piece has a story. Select one to reveal a profile milestone, then move it to explore the board. Collect all six to complete the profile.</p>
+          </div>
+          <div class="game-layout">
+            <div class="board-panel">
+              <div class="board-topline"><span>GI · PROFILE BOARD</span><span class="board-live"><span class="status-dot"></span> YOUR MOVE</span></div>
+              <div class="board-frame">
+                <div class="rank-labels" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+                <div class="chessboard" id="chessboard" role="group" aria-label="Interactive chessboard. Select a piece to unlock its milestone, then choose a highlighted square to move it."></div>
+                <div class="file-labels" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+              </div>
+              <div class="board-instructions"><span><i class="legend-piece">♙</i> Select a piece to reveal its card</span><span><i class="legend-square"></i> Highlighted squares are legal moves</span></div>
+              <p class="game-message" id="game-message" role="status" aria-live="polite">Choose a piece to make your first move.</p>
+            </div>
+            <aside class="unlock-panel" aria-label="Profile milestone progress">
+              <div class="unlock-top"><span class="eyebrow">PROFILE PROGRESS</span><span id="unlock-count">00 / 06</span></div>
+              <div class="progress-track" role="progressbar" aria-label="Profile milestones unlocked" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+              <p class="progress-caption"><strong id="progress-percent">0%</strong> <span>UNLOCKED</span></p>
+              <div class="milestone-list" id="milestone-list">
+                <p class="milestone-empty" id="milestone-empty">Six milestones are on the board. Select a piece to reveal the first.</p>
+                <article class="milestone-card" data-milestone="pawn" hidden><span class="milestone-piece">♙</span><div><p class="milestone-type">THE FOUNDATION</p><h3>ADA University</h3><p>Year 2 Electrical Engineering track—building a strong base in engineering fundamentals.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+                <article class="milestone-card" data-milestone="knight" hidden><span class="milestone-piece">♘</span><div><p class="milestone-type">THE CODE</p><h3>C & Python</h3><p>Programming practice in C and Python, with a focus on understanding how the pieces fit.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+                <article class="milestone-card" data-milestone="bishop" hidden><span class="milestone-piece">♗</span><div><p class="milestone-type">THE CIRCUIT</p><h3>Digital electronics</h3><p>Hands-on logic gate design and breadboard circuit prototyping.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+                <article class="milestone-card" data-milestone="rook" hidden><span class="milestone-piece">♖</span><div><p class="milestone-type">THE OUTREACH</p><h3>Hour of Code</h3><p>Sharing introductory programming and computational thinking with students.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+                <article class="milestone-card" data-milestone="queen" hidden><span class="milestone-piece">♕</span><div><p class="milestone-type">THE LANGUAGES</p><h3>Multilingual communication</h3><p>Azerbaijani, English, Turkish, and Russian help me meet people where they are.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+                <article class="milestone-card" data-milestone="king" hidden><span class="milestone-piece">♔</span><div><p class="milestone-type">THE PRACTICE</p><h3>Build, test, repeat</h3><p>Projects in robotics and electronics turn classroom concepts into working prototypes.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
+              </div>
+              <p class="game-footnote"><span aria-hidden="true">✦</span> No timer, no checkmate—just a closer look at how I work.</p>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="footer-brand" href="index.html"><span aria-hidden="true">♜</span> Gayyub Ibishov</a>
+      <p>Thoughtful moves, made in Baku.</p>
+      <a class="github-link" href="https://github.com/gayyubibishov111/gayyubibishov111.github.io" target="_blank" rel="noreferrer" aria-label="View Gayyub Ibishov’s GitHub repository"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.08c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15.99 1.7 2.6 1.21 3.23.93.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.12-1.44 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.03.75 2.08V22c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg><span>GitHub</span><span class="footer-link-arrow">↗</span></a>
+      <span class="footer-copy">© <span data-year></span> GI</span>
+    </footer>
+  </div>
+</body>
+</html>
