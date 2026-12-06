@@ -24,8 +24,10 @@ A chess-inspired personal portfolio for **SITE 1101**, built with plain HTML, CS
 
 - Dark charcoal and chessboard-inspired visuals with gold and emerald accents.
 - Responsive navigation, page layouts, and mobile menu.
-- Animated profile card, chess-piece motifs, and reduced-motion support.
-- About page chessboard: select each of six pieces to unlock a milestone, then move it using highlighted legal squares. The progress bar updates from 0% to 100%, with a visual and synthesized audio cue when a milestone unlocks.
+- Animated profile card, chess-piece motifs, reduced-motion support, and a custom glowing chess cursor with a knight follower on desktop.
+- Scroll-reveal animations and a cycling typewriter subtitle on the home hero.
+- Home profile and project cards use a subtle 3D tilt and mouse-following gold spotlight.
+- About page chessboard: select each of six pieces to unlock a milestone, then move it using highlighted legal squares. The progress bar updates from 0% to 100%; a golden celebration and Grandmaster badge appear at completion, with a replay control and a sound toggle for move and unlock cues.
 - Project cards with the supplied project photographs and descriptions.
 - Shared footer linking to [https://github.com/gayyubibishov111/gayyubibishov111.github.io](https://github.com/gayyubibishov111/gayyubibishov111.github.io).
 - No email address is shown publicly.
