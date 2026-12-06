@@ -150,5 +150,42 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
+  <div class="ai-chat-widget" data-ai-chat>
+    <button class="ai-chat-launcher" type="button" aria-controls="ai-chat-panel" aria-expanded="false" aria-label="Open chat with Gayyub AI Twin">
+      <img src="images/avatar.jpg" alt="">
+      <span class="ai-chat-online-dot" aria-hidden="true"></span>
+    </button>
+    <section class="ai-chat-panel" id="ai-chat-panel" aria-labelledby="ai-chat-title" aria-hidden="true" hidden>
+      <header class="ai-chat-header">
+        <span class="ai-chat-avatar-wrap">
+          <img src="images/avatar.jpg" alt="" class="ai-chat-header-avatar">
+          <span class="ai-chat-online-dot" aria-hidden="true"></span>
+        </span>
+        <span class="ai-chat-profile">
+          <strong id="ai-chat-title">Gayyub Ibishov</strong>
+          <span>Online <i aria-hidden="true">•</i> AI Twin</span>
+        </span>
+        <button class="ai-chat-close" type="button" aria-label="Close chat">×</button>
+      </header>
+      <div class="ai-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+        <div class="ai-chat-message ai-chat-bot-message">
+          <p class="ai-chat-bubble">Salam! 👋 Mən Qəyyubun rəqəmsal əkiziyəm. Layihələrimdən, ADA Universitetindən, şahmatdan soruş və ya sadəcə salamlaş — söz verirəm səni şah-mat etməyəcəm! ♟️😄</p>
+        </div>
+      </div>
+      <div class="ai-chat-quick-replies" role="group" aria-label="Quick replies">
+        <button type="button">Sən kimsən? 👨‍💻</button>
+        <button type="button">Layihələrin 🚀</button>
+        <button type="button">Şahmat &amp; Bot ♟️</button>
+        <button type="button">Zarafat et 😄</button>
+        <button type="button">Əlaqə 📩</button>
+      </div>
+      <form class="ai-chat-form">
+        <input type="text" name="message" maxlength="500" autocomplete="off" placeholder="Mesajını yaz..." aria-label="Write a message">
+        <button type="submit" aria-label="Send message">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.2 21 12 3.4 3.8 3 10.2l12.5 1.8L3 13.8l.4 6.4Z"></path></svg>
+        </button>
+      </form>
+    </section>
+  </div>
 </body>
 </html>

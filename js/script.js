@@ -143,6 +143,213 @@
     window.setTimeout(typeNext, 2400);
   }
 
+  function initAIChat() {
+    const widget = document.querySelector("[data-ai-chat]");
+    if (!widget) return;
+
+    const launcher = widget.querySelector(".ai-chat-launcher");
+    const panel = widget.querySelector(".ai-chat-panel");
+    const closeButton = widget.querySelector(".ai-chat-close");
+    const messages = widget.querySelector(".ai-chat-messages");
+    const form = widget.querySelector(".ai-chat-form");
+    const input = form?.querySelector("input");
+    const sendButton = form?.querySelector('button[type="submit"]');
+    const quickReplies = [...widget.querySelectorAll(".ai-chat-quick-replies button")];
+    if (!launcher || !panel || !closeButton || !messages || !form || !input || !sendButton) return;
+
+    const normalize = (value) => value.toLocaleLowerCase("az")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/ə/g, "e")
+      .replace(/ı/g, "i")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    const jokes = [
+      "Dünyada 10 cür insan var: ikilik (binary) say sistemini bilənlər və bilməyənlər! 😄",
+      "Şahmatçının ən pis kabusu nədir? Səhər durub vəzirini itirdiyini görmək! 👑",
+      "Proqramçı niyə qaranlıq otaqda işləyir? Çünki işıqda bug-lar görünür! 🐛",
+      "Elektrikçi niyə şahmatı sevir? Hər gedişdə dövrəni tamamlayır! ⚡♟️",
+      "Robot niyə xəttdən çıxmadı? Çünki həyatında ilk dəfə hər şeyi sensorla ölçmüşdü! 🤖"
+    ];
+    const englishJokes = [
+      "There are 10 kinds of people: those who understand binary and those who don't. 😄",
+      "Why did the programmer go broke? They used up all their cache. 💸",
+      "Why did the chess player bring a ladder? To reach the next level. ♟️",
+      "A transistor walked into a bar. The bartender asked, “Are you positive or negative?” ⚡",
+      "Why did the robot follow the line? It didn't want to lose its train of thought. 🤖"
+    ];
+    const fallbacks = [
+      "Maraqlı mövzudur! 🤔 Bunu real Qəyyubla müzakirə etmək lazımdır, amma mən layihələrimdən, şahmatdan və ya ADA-dan danışa bilərəm. Hansından başlayaq? 😄",
+      "Bu sualın cavabını tapmaq üçün bir çay və bir breadboard lazımdır. ☕⚡ İstəsən, layihələrimdən ya da şahmat botlarımdan danışım!",
+      "Məni bir az fikirlətdin! 😄 Mənim ən güclü gedişim layihələr, ADA həyatı və şahmat mövzularındadır. Hansına keçək?"
+    ];
+    const englishFallbacks = [
+      "That’s a fun one to think about! 🤔 I’m best at chatting about my projects, ADA, and chess. Which should we tackle first? 😄",
+      "You’ve got me thinking! 😄 I can tell you about circuits, coding, or my chess bots—pick your next move. ♟️",
+      "I may need a real cup of tea for that one. ☕ Ask me about engineering projects, university life, or chess!"
+    ];
+    let jokeIndex = 0;
+    let isOpen = false;
+    let isResponding = false;
+    let closeTimer = 0;
+
+    function includesTerm(text, terms) {
+      const words = text.split(" ");
+      return terms.some((term) => {
+        const normalizedTerm = normalize(term);
+        if (normalizedTerm.includes(" ")) return text.includes(normalizedTerm);
+        return words.some((word) => word === normalizedTerm
+          || (normalizedTerm.length >= 4 && word.startsWith(normalizedTerm)));
+      });
+    }
+
+    function getReply(message) {
+      const text = normalize(message);
+      const english = (terms) => includesTerm(text, terms);
+      if (includesTerm(text, ["elaqe", "email", "mail", "instagram", "linkedin", "yazmaq", "contact"])) {
+        if (english(["contact", "email", "mail", "linkedin", "instagram", "write"])) {
+          return "You can reach me at gibishov27205@ada.edu.az 📩 LinkedIn: linkedin.com/in/gayyubibishov/ · Instagram: @ibisovff. Say hi anytime! 😊";
+        }
+        return "Mənə yazmaq üçün: gibishov27205@ada.edu.az 📩 LinkedIn: linkedin.com/in/gayyubibishov/ · Instagram: @ibisovff. Gəl, söhbət edək! 😊";
+      }
+      if (includesTerm(text, ["zarafat", "gulmeli", "joke", "funny", "maraqli", "eylence"])) {
+        const reply = english(["joke", "funny", "engineering", "coding"])
+          ? englishJokes[jokeIndex]
+          : jokes[jokeIndex];
+        jokeIndex = (jokeIndex + 1) % jokes.length;
+        return reply;
+      }
+      if (includesTerm(text, ["layihe", "project", "robot", "lego", "transistor", "gate", "hour of code"])) {
+        if (english(["project", "robot", "lego", "transistor", "gate", "hour of code"])) {
+          return "I’ve got three favorite builds: transistor logic gates on a breadboard, an Hour of Code session at Kalbajar School No. 21, and an autonomous line-following LEGO robot! 🔧🚀 Find their videos with the “Watch Video” buttons on projects.html.";
+        }
+        return "Üç sevimli layihəm var: breadboard-da Transistor Logic Gates, Kalbajar School No. 21-də Hour of Code dərsi və xətti izləyən LEGO robotu! 🔧🚀 Hamısının videosu projects.html səhifəsindəki “Watch Video” düymələrindədir.";
+      }
+      if (includesTerm(text, ["sahmat", "chess", "bot", "elo", "oyun"])) {
+        if (english(["chess", "game", "play", "beat", "checkmate"])) {
+          return "Ready for a match? ♟️ Challenge my 300, 1400, or 2100 ELO bots on about.html. Beat the 2100 bot and tea’s on me! ☕😄";
+        }
+        return "Şahmat meydanı hazırdır! ♟️ about.html-də 300, 1400 və 2100 ELO botları ilə oynaya bilərsən. 2100 ELO-lu botumu udsan, məndən sənə bir çay! ☕😄";
+      }
+      if (includesTerm(text, ["kim", "kimsen", "ada", "ixtisas", "oxuyur", "telebe", "who", "study", "student", "university"])) {
+        if (english(["who", "study", "student", "university", "electrical", "engineering", "developer", "speaks"])) {
+          return "I’m Gayyub — I study Electrical Engineering at ADA University in Baku. I code in C and Python, build breadboard circuits, and speak Azerbaijani, English, Turkish, and Russian. ⚡";
+        }
+        return "Mən Qəyyubam — Bakıda ADA Universitetində Elektrik mühəndisliyi oxuyuram. C və Python-da kod yazıram, breadboard-da sxemlər qururam. Azərbaycan, ingilis, türk və rus dillərində danışıram. ⚡";
+      }
+      if (includesTerm(text, ["salam", "salamaleykum", "necesen", "hi", "hello", "hey", "how are you", "how s it going"])) {
+        if (english(["hi", "hello", "hey", "how are you", "hows it going"])) {
+          return "Hey there, friend! 🙌 Circuits are behaving and the chessboard is looking good. How are you?";
+        }
+        return "Əleyküm salam, dostum! 🙌 Əla, dövrələr qısaqapanma vermir, şahmatda da vəziyyət stabildir. Sən necəsən?";
+      }
+      if (includesTerm(text, ["ela", "super", "sag ol", "sagol", "tesekkur", "thanks", "cool", "great", "awesome", "qeseng"])) {
+        if (english(["thanks", "cool", "great", "awesome"])) {
+          return "Thanks, friend! You’re bringing more power than a fresh battery. 🔥";
+        }
+        return "Çox sağ ol, dostum! Sənin enerjin də superdir 🔥";
+      }
+      if (english(["what", "why", "how", "please", "tell", "your", "you"])) {
+        return englishFallbacks[Math.floor(Math.random() * englishFallbacks.length)];
+      }
+      return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+    }
+
+    function scrollMessagesToBottom() {
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function appendMessage(text, sender) {
+      const message = document.createElement("div");
+      message.className = `ai-chat-message ai-chat-${sender}-message`;
+      const bubble = document.createElement("p");
+      bubble.className = "ai-chat-bubble";
+      bubble.textContent = text;
+      message.append(bubble);
+      messages.append(message);
+      scrollMessagesToBottom();
+    }
+
+    function appendTypingIndicator() {
+      const message = document.createElement("div");
+      message.className = "ai-chat-message ai-chat-bot-message";
+      const indicator = document.createElement("div");
+      indicator.className = "ai-chat-typing";
+      indicator.setAttribute("role", "status");
+      const dots = document.createElement("span");
+      dots.className = "ai-chat-typing-dots";
+      dots.setAttribute("aria-hidden", "true");
+      for (let index = 0; index < 3; index += 1) {
+        dots.append(document.createElement("i"));
+      }
+      const label = document.createElement("span");
+      label.textContent = "Gayyub yazır...";
+      indicator.append(dots, label);
+      message.append(indicator);
+      messages.append(message);
+      scrollMessagesToBottom();
+      return message;
+    }
+
+    function setResponding(responding) {
+      isResponding = responding;
+      input.disabled = responding;
+      sendButton.disabled = responding;
+      quickReplies.forEach((button) => { button.disabled = responding; });
+    }
+
+    function sendMessage(value) {
+      const text = value.trim().slice(0, 500);
+      if (!text || isResponding) return;
+      appendMessage(text, "user");
+      input.value = "";
+      setResponding(true);
+      const typingMessage = appendTypingIndicator();
+      window.setTimeout(() => {
+        typingMessage.remove();
+        appendMessage(getReply(text), "bot");
+        setResponding(false);
+        if (isOpen) input.focus({ preventScroll: true });
+      }, 250);
+    }
+
+    function setOpen(open) {
+      if (isOpen === open) return;
+      isOpen = open;
+      launcher.setAttribute("aria-expanded", String(open));
+      launcher.setAttribute("aria-label", `${open ? "Close" : "Open"} chat with Gayyub AI Twin`);
+      panel.setAttribute("aria-hidden", String(!open));
+      if (open) {
+        window.clearTimeout(closeTimer);
+        panel.hidden = false;
+        window.requestAnimationFrame(() => {
+          if (isOpen) panel.classList.add("is-open");
+        });
+        closeButton.focus({ preventScroll: true });
+        scrollMessagesToBottom();
+        return;
+      }
+      panel.classList.remove("is-open");
+      closeTimer = window.setTimeout(() => {
+        if (!isOpen) panel.hidden = true;
+      }, 180);
+      launcher.focus({ preventScroll: true });
+    }
+
+    launcher.addEventListener("click", () => setOpen(!isOpen));
+    closeButton.addEventListener("click", () => setOpen(false));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      sendMessage(input.value);
+    });
+    quickReplies.forEach((button) => {
+      button.addEventListener("click", () => sendMessage(button.textContent));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen) setOpen(false);
+    });
+  }
+
   if (menuToggle && nav) {
     menuToggle.addEventListener("click", () => {
       const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
@@ -168,6 +375,7 @@
   initCardEffects();
   initScrollReveal();
   initTypingEffect();
+  initAIChat();
 
   const board = document.querySelector("#chessboard");
   if (!board) return;

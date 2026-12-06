@@ -12,12 +12,13 @@ A chess-inspired personal portfolio for **SITE 1101**, built with plain HTML, CS
 ├── css/
 │   └── style.css       # Shared theme, layout, and responsive styles
 ├── js/
-│   └── script.js       # Shared navigation and chessboard interactions
+│   └── script.js       # Shared navigation, AI Twin chat, and chessboard interactions
 └── images/
     ├── qeyyub.jpg      # Profile portrait
     ├── project1.jpg    # Transistor-based logic gates
     ├── project2.jpg    # Hour of Code
-    └── project3.jpg    # LEGO robotics
+    ├── project3.jpg    # LEGO robotics
+    └── avatar.jpg      # AI Twin chat profile image
 ```
 
 ## Features
@@ -29,9 +30,9 @@ A chess-inspired personal portfolio for **SITE 1101**, built with plain HTML, CS
 - Home profile and project cards use a subtle 3D tilt and mouse-following gold spotlight.
 - About page: play full chess games against three bot tiers (300, 1400, and 2100 ELO), powered by chess.js with legal move history, captured pieces, move sounds, undo, board flip, and new-game controls.
 - Chess milestones unlock through captures, checking the bot, and winning; a player checkmate unlocks the Grandmaster badge and gold confetti.
+- Every page includes a bilingual, client-side AI Twin chat with quick replies, project and chess details, rotating jokes, and contact details.
 - Project cards with the supplied project photographs and descriptions.
 - Shared footer linking to [https://github.com/gayyubibishov111/gayyubibishov111.github.io](https://github.com/gayyubibishov111/gayyubibishov111.github.io).
-- No email address is shown publicly.
 
 ## Run locally
 
