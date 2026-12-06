@@ -73,7 +73,8 @@
           </div>
           <div class="game-layout">
             <div class="board-panel">
-              <div class="board-topline"><span>GI · PROFILE BOARD</span><span class="board-live"><span class="status-dot"></span> YOUR MOVE</span></div>
+              <div class="board-topline"><span>GI · PROFILE BOARD</span><div class="board-controls"><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute sound effects">SOUND ON</button><span class="board-live"><span class="status-dot"></span> YOUR MOVE</span></div></div>
+              <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
               <div class="board-frame">
                 <div class="rank-labels" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
                 <div class="chessboard" id="chessboard" role="group" aria-label="Interactive chessboard. Select a piece to unlock its milestone, then choose a highlighted square to move it."></div>
@@ -86,6 +87,11 @@
               <div class="unlock-top"><span class="eyebrow">PROFILE PROGRESS</span><span id="unlock-count">00 / 06</span></div>
               <div class="progress-track" role="progressbar" aria-label="Profile milestones unlocked" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
               <p class="progress-caption"><strong id="progress-percent">0%</strong> <span>UNLOCKED</span></p>
+              <div class="grandmaster-badge" id="grandmaster-badge" hidden>
+                <span class="grandmaster-emblem" aria-hidden="true">♛</span>
+                <div><p>GRANDMASTER RANK UNLOCKED</p><span>Every profile milestone revealed.</span></div>
+                <button class="replay-button" id="replay-game" type="button">Replay board <span aria-hidden="true">↻</span></button>
+              </div>
               <div class="milestone-list" id="milestone-list">
                 <p class="milestone-empty" id="milestone-empty">Six milestones are on the board. Select a piece to reveal the first.</p>
                 <article class="milestone-card" data-milestone="pawn" hidden><span class="milestone-piece">♙</span><div><p class="milestone-type">THE FOUNDATION</p><h3>ADA University</h3><p>Year 2 Electrical Engineering track—building a strong base in engineering fundamentals.</p></div><span class="milestone-lock" aria-label="Locked">◇</span></article>
