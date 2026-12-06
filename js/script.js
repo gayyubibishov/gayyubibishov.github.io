@@ -71,6 +71,9 @@
     let lastSparkTime = 0;
     let lastMouseX = 0;
     let lastMouseY = 0;
+    const staticCanvas = document.createElement("canvas");
+    const staticCtx = staticCanvas.getContext("2d", { alpha: true });
+    if (!staticCtx) return;
 
     function randomBetween(min, max) {
       return min + Math.random() * (max - min);
@@ -87,8 +90,6 @@
           secondaryRgb: "186, 230, 253",
           accent: "#38bdf8",
           secondary: "#bae6fd",
-          pulseCore: "#f0f9ff",
-          pulseTail: "#38bdf8",
           traceAccent: "rgba(56, 189, 248, 0.18)",
           traceSecondary: "rgba(186, 230, 253, 0.14)",
           center: "#081b33"
@@ -99,12 +100,37 @@
         secondaryRgb: "16, 185, 129",
         accent: "#d4af37",
         secondary: "#10b981",
-        pulseCore: "#fff8dc",
-        pulseTail: "#f5d061",
         traceAccent: "rgba(212, 175, 55, 0.16)",
         traceSecondary: "rgba(16, 185, 129, 0.12)",
         center: "#101311"
       };
+    }
+
+    let palette = getCanvasPalette();
+
+    function createGlowSprite(coreColor, accentRgb) {
+      const sprite = document.createElement("canvas");
+      sprite.width = 48;
+      sprite.height = 48;
+      const spriteCtx = sprite.getContext("2d");
+      if (!spriteCtx) return sprite;
+      const gradient = spriteCtx.createRadialGradient(24, 24, 0, 24, 24, 24);
+      gradient.addColorStop(0, coreColor);
+      gradient.addColorStop(.18, `rgba(${accentRgb}, .8)`);
+      gradient.addColorStop(.52, `rgba(${accentRgb}, .2)`);
+      gradient.addColorStop(1, `rgba(${accentRgb}, 0)`);
+      spriteCtx.fillStyle = gradient;
+      spriteCtx.fillRect(0, 0, 48, 48);
+      return sprite;
+    }
+
+    const glowSprites = {
+      obsidian: createGlowSprite("rgba(255, 248, 220, .98)", "212, 175, 55"),
+      blueprint: createGlowSprite("rgba(240, 249, 255, .98)", "56, 189, 248")
+    };
+
+    function getGlowSprite() {
+      return document.body.classList.contains("blueprint-theme") ? glowSprites.blueprint : glowSprites.obsidian;
     }
 
     function registerNode(x, y, tone, buckets) {
@@ -136,7 +162,6 @@
       ripples = [];
       sparks = [];
       const nodeBuckets = new Map();
-      const palette = getCanvasPalette();
       const routeCount = Math.max(14, Math.min(36, Math.round((width * height) / 55000)));
       const maxStep = Math.max(30, Math.min(92, Math.min(width, height) * .16));
 
@@ -203,11 +228,9 @@
         return {
           route,
           distance,
+          segmentIndex: segmentIndexAtDistance(route, distance),
           nextNode,
           speed: randomBetween(28, 76),
-          tailLength: randomBetween(22, 42),
-          radius: randomBetween(1.6, 2.5),
-          color: Math.random() < .45 ? palette.pulseCore : palette.pulseTail
         };
       });
     }
@@ -217,65 +240,81 @@
       if (ripples.length > 70) ripples.shift();
     }
 
-    function pointAtDistance(route, distance) {
+    function segmentIndexAtDistance(route, distance) {
       const target = clamp(distance, 0, route.totalLength);
-      const segment = route.segments.find((item) => target <= item.startDistance + item.length)
-        || route.segments[route.segments.length - 1];
-      const progress = clamp((target - segment.startDistance) / segment.length, 0, 1);
+      let low = 0;
+      let high = route.segments.length - 1;
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        const segmentEnd = route.segments[middle].startDistance + route.segments[middle].length;
+        if (target <= segmentEnd) high = middle;
+        else low = middle + 1;
+      }
+      return low;
+    }
+
+    function pointOnSegment(route, segmentIndex, distance) {
+      const segment = route.segments[segmentIndex];
+      const progress = clamp((distance - segment.startDistance) / segment.length, 0, 1);
       return {
         x: segment.start.x + (segment.end.x - segment.start.x) * progress,
         y: segment.start.y + (segment.end.y - segment.start.y) * progress
       };
     }
 
-    function strokeRouteRange(route, startDistance, endDistance) {
-      ctx.beginPath();
-      let hasPoint = false;
-      route.segments.forEach((segment) => {
-        const segmentEnd = segment.startDistance + segment.length;
-        const visibleStart = Math.max(startDistance, segment.startDistance);
-        const visibleEnd = Math.min(endDistance, segmentEnd);
-        if (visibleEnd <= visibleStart) return;
-        const startPoint = pointAtDistance(route, visibleStart);
-        const endPoint = pointAtDistance(route, visibleEnd);
-        if (!hasPoint) {
-          ctx.moveTo(startPoint.x, startPoint.y);
-          hasPoint = true;
-        } else {
-          ctx.lineTo(startPoint.x, startPoint.y);
-        }
-        ctx.lineTo(endPoint.x, endPoint.y);
-      });
-      if (hasPoint) ctx.stroke();
+    function pointAtDistance(route, distance) {
+      return pointOnSegment(route, segmentIndexAtDistance(route, distance), distance);
     }
 
-    function drawTraces() {
-      ctx.lineWidth = 1.15;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+    function cacheStaticNetwork() {
+      staticCanvas.width = canvas.width;
+      staticCanvas.height = canvas.height;
+      staticCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      staticCtx.clearRect(0, 0, width, height);
+      staticCtx.lineWidth = 1.15;
+      staticCtx.lineCap = "round";
+      staticCtx.lineJoin = "round";
       routes.forEach((route) => {
-        ctx.beginPath();
-        ctx.moveTo(route.points[0].x, route.points[0].y);
-        route.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
-        ctx.strokeStyle = route.color;
-        ctx.stroke();
+        staticCtx.beginPath();
+        staticCtx.moveTo(route.points[0].x, route.points[0].y);
+        route.points.slice(1).forEach((point) => staticCtx.lineTo(point.x, point.y));
+        staticCtx.strokeStyle = route.color;
+        staticCtx.stroke();
+      });
+      nodes.forEach((node) => {
+        staticCtx.beginPath();
+        staticCtx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        staticCtx.fillStyle = node.tone === "gold"
+          ? `rgba(${palette.accentRgb}, 0.13)`
+          : `rgba(${palette.secondaryRgb}, 0.11)`;
+        staticCtx.strokeStyle = node.tone === "gold"
+          ? `rgba(${palette.accentRgb}, 0.32)`
+          : `rgba(${palette.secondaryRgb}, 0.27)`;
+        staticCtx.lineWidth = .8;
+        staticCtx.fill();
+        staticCtx.stroke();
+        staticCtx.beginPath();
+        staticCtx.arc(node.x, node.y, 1.15, 0, Math.PI * 2);
+        staticCtx.fillStyle = palette.center;
+        staticCtx.fill();
       });
     }
 
-    function drawMouseFilaments() {
+    function drawMouseField() {
       if (!mouse.active || reducedMotion) return;
-      const palette = getCanvasPalette();
-      const nearby = nodes
-        .map((node) => ({ node, distance: Math.hypot(node.x - mouse.x, node.y - mouse.y) }))
-        .filter((item) => item.distance < 150)
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, 8);
+      const nearby = [];
+      const radiusSquared = 150 * 150;
+      nodes.forEach((node) => {
+        const dx = node.x - mouse.x;
+        const dy = node.y - mouse.y;
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < radiusSquared) nearby.push({ node, distanceSquared });
+      });
+      nearby.sort((a, b) => a.distanceSquared - b.distanceSquared);
       ctx.save();
       ctx.lineWidth = .65;
-      ctx.shadowBlur = 7;
-      ctx.shadowColor = palette.accent;
-      nearby.forEach(({ node, distance }) => {
-        const alpha = .25 * (1 - distance / 150);
+      nearby.slice(0, 8).forEach(({ node, distanceSquared }) => {
+        const alpha = .25 * (1 - distanceSquared / radiusSquared);
         ctx.strokeStyle = `rgba(${palette.accentRgb}, ${alpha})`;
         ctx.beginPath();
         ctx.moveTo(node.x, node.y);
@@ -283,10 +322,20 @@
         ctx.stroke();
       });
       ctx.restore();
+
+      const glowSprite = getGlowSprite();
+      nearby.forEach(({ node, distanceSquared }) => {
+        const energy = 1 - distanceSquared / radiusSquared;
+        ctx.drawImage(glowSprite, node.x - 8, node.y - 8, 16, 16);
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius + energy * 2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${palette.accentRgb}, ${.3 + energy * .55})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
     }
 
     function drawRipples(delta) {
-      const palette = getCanvasPalette();
       ripples.forEach((ripple) => {
         ripple.age += delta;
         const progress = ripple.age / ripple.duration;
@@ -303,7 +352,8 @@
     }
 
     function drawSparks(delta) {
-      const palette = getCanvasPalette();
+      if (!sparks.length) return;
+      const glowSprite = getGlowSprite();
       sparks.forEach((spark) => {
         spark.age += delta;
         spark.distance += spark.speed * delta * spark.direction;
@@ -312,12 +362,7 @@
         const alpha = 1 - spark.age / spark.lifetime;
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.shadowBlur = 7;
-        ctx.shadowColor = palette.accent;
-        ctx.fillStyle = palette.pulseCore;
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, 1.25, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(glowSprite, point.x - 6, point.y - 6, 12, 12);
         ctx.restore();
       });
       sparks = sparks.filter((spark) => spark.age < spark.lifetime
@@ -325,7 +370,7 @@
     }
 
     function drawPulses(delta) {
-      const palette = getCanvasPalette();
+      const glowSprite = getGlowSprite();
       pulses.forEach((pulse) => {
         pulse.distance += pulse.speed * delta;
         while (pulse.nextNode < pulse.route.nodeDistances.length
@@ -336,68 +381,32 @@
         if (pulse.distance >= pulse.route.totalLength) {
           pulse.route = routes[Math.floor(Math.random() * routes.length)];
           pulse.distance = 0;
+          pulse.segmentIndex = 0;
           pulse.nextNode = 1;
           return;
         }
 
-        const head = pointAtDistance(pulse.route, pulse.distance);
-        const tail = Math.max(0, pulse.distance - pulse.tailLength);
-        ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = palette.pulseTail;
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = palette.accent;
-        strokeRouteRange(pulse.route, tail, pulse.distance);
-        ctx.fillStyle = pulse.color;
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, pulse.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
-
-    function drawNodes() {
-      const palette = getCanvasPalette();
-      nodes.forEach((node) => {
-        const distance = mouse.active ? Math.hypot(node.x - mouse.x, node.y - mouse.y) : Infinity;
-        const energy = distance < 150 ? 1 - distance / 150 : 0;
-        ctx.save();
-        if (energy > 0) {
-          ctx.shadowBlur = 5 + energy * 9;
-          ctx.shadowColor = palette.accent;
+        while (pulse.segmentIndex < pulse.route.segments.length - 1
+          && pulse.distance > pulse.route.segments[pulse.segmentIndex].startDistance
+            + pulse.route.segments[pulse.segmentIndex].length) {
+          pulse.segmentIndex += 1;
         }
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = energy > 0
-          ? `rgba(${palette.accentRgb}, ${.18 + energy * .38})`
-          : node.tone === "gold"
-            ? `rgba(${palette.accentRgb}, 0.13)`
-            : `rgba(${palette.secondaryRgb}, 0.11)`;
-        ctx.strokeStyle = node.tone === "gold"
-          ? `rgba(${palette.accentRgb}, ${.32 + energy * .55})`
-          : `rgba(${palette.secondaryRgb}, ${.27 + energy * .45})`;
-        ctx.lineWidth = .8;
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, 1.15, 0, Math.PI * 2);
-        ctx.fillStyle = energy > .35 ? "rgba(240, 249, 255, .9)" : palette.center;
-        ctx.fill();
-        ctx.restore();
+        const head = pointOnSegment(pulse.route, pulse.segmentIndex, pulse.distance);
+        ctx.drawImage(glowSprite, head.x - 12, head.y - 12, 24, 24);
       });
     }
 
     function render(delta, animate) {
-      ctx.clearRect(0, 0, width, height);
-      drawTraces();
-      drawMouseFilaments();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(staticCanvas, 0, 0);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      drawMouseField();
       if (animate) {
         drawRipples(delta);
         drawSparks(delta);
         drawPulses(delta);
       }
-      drawNodes();
     }
 
     function resize() {
@@ -408,6 +417,7 @@
       canvas.height = Math.round(height * pixelRatio);
       ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       buildNetwork();
+      cacheStaticNetwork();
       render(0, false);
     }
 
@@ -420,12 +430,14 @@
           / (segment.length * segment.length), 0, 1);
         const x = segment.start.x + dx * amount;
         const y = segment.start.y + dy * amount;
-        const distance = Math.hypot(mouse.x - x, mouse.y - y);
-        if (distance < 135) {
-          candidates.push({ segment, distance, routeDistance: segment.startDistance + segment.length * amount });
+        const mouseDx = mouse.x - x;
+        const mouseDy = mouse.y - y;
+        const distanceSquared = mouseDx * mouseDx + mouseDy * mouseDy;
+        if (distanceSquared < 135 * 135) {
+          candidates.push({ segment, distanceSquared, routeDistance: segment.startDistance + segment.length * amount });
         }
       });
-      candidates.sort((a, b) => a.distance - b.distance);
+      candidates.sort((a, b) => a.distanceSquared - b.distanceSquared);
       candidates.slice(0, 2).forEach(({ segment, routeDistance }) => {
         if (sparks.length >= 70) return;
         sparks.push({
@@ -442,7 +454,7 @@
     function frame(time) {
       animationFrame = 0;
       if (document.hidden) return;
-      const delta = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, .04) : 0;
+      const delta = lastFrameTime ? (time - lastFrameTime) / 1000 : 0;
       lastFrameTime = time;
       render(delta, true);
       animationFrame = window.requestAnimationFrame(frame);
@@ -463,7 +475,9 @@
       });
     }, { passive: true });
     window.addEventListener("portfolio-theme-change", () => {
+      palette = getCanvasPalette();
       buildNetwork();
+      cacheStaticNetwork();
       render(0, false);
     });
     document.addEventListener("visibilitychange", () => {
@@ -481,8 +495,9 @@
         mouse.x = event.clientX;
         mouse.y = event.clientY;
         mouse.active = true;
-        if (now - lastSparkTime > 85
-          && Math.hypot(mouse.x - lastMouseX, mouse.y - lastMouseY) > 8) {
+        const dx = mouse.x - lastMouseX;
+        const dy = mouse.y - lastMouseY;
+        if (now - lastSparkTime > 85 && dx * dx + dy * dy > 64) {
           spawnMouseSparks();
           lastSparkTime = now;
           lastMouseX = mouse.x;
