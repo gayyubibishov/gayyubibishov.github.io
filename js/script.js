@@ -178,7 +178,6 @@
   const fileLabels = document.querySelector("#file-labels");
   const historyList = document.querySelector("#move-history");
   const moveCount = document.querySelector("#move-count");
-  const moveHistoryPanel = document.querySelector(".move-history-panel");
   const progress = document.querySelector("#progress-bar");
   const progressFill = document.querySelector("#progress-fill");
   const progressPercent = document.querySelector("#progress-percent");
