@@ -19,6 +19,7 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 90px; }
 body {
+  isolation: isolate;
   margin: 0;
   background-color: var(--bg);
   background-image:
@@ -32,6 +33,7 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
+#pcb-canvas { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; opacity: .34; pointer-events: none; }
 body::before {
   position: fixed;
   z-index: -1;

@@ -4,6 +4,417 @@
   const menuToggle = document.querySelector(".menu-toggle");
   const nav = document.querySelector(".primary-nav");
 
+  function initPCBCanvas() {
+    const canvas = document.querySelector("#pcb-canvas");
+    const ctx = canvas?.getContext("2d", { alpha: true });
+    if (!canvas || !ctx) return;
+
+    const directions = [
+      [1, 0], [Math.SQRT1_2, Math.SQRT1_2], [0, 1], [-Math.SQRT1_2, Math.SQRT1_2],
+      [-1, 0], [-Math.SQRT1_2, -Math.SQRT1_2], [0, -1], [Math.SQRT1_2, -Math.SQRT1_2]
+    ];
+    const mouse = { x: 0, y: 0, active: false };
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let routes = [];
+    let segments = [];
+    let nodes = [];
+    let pulses = [];
+    let ripples = [];
+    let sparks = [];
+    let animationFrame = 0;
+    let resizeFrame = 0;
+    let lastFrameTime = 0;
+    let lastSparkTime = 0;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function registerNode(x, y, tone, buckets) {
+      const cellSize = 10;
+      const cellX = Math.floor(x / cellSize);
+      const cellY = Math.floor(y / cellSize);
+      for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+        for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
+          const nearby = buckets.get(`${cellX + offsetX}:${cellY + offsetY}`) || [];
+          const existing = nearby.find((node) => (node.x - x) ** 2 + (node.y - y) ** 2 < 25);
+          if (existing) return existing;
+        }
+      }
+
+      const node = { x, y, radius: randomBetween(3, 4.5), tone, ripple: 0 };
+      const key = `${cellX}:${cellY}`;
+      const bucket = buckets.get(key) || [];
+      bucket.push(node);
+      buckets.set(key, bucket);
+      nodes.push(node);
+      return node;
+    }
+
+    function buildNetwork() {
+      routes = [];
+      segments = [];
+      nodes = [];
+      pulses = [];
+      ripples = [];
+      sparks = [];
+      const nodeBuckets = new Map();
+      const routeCount = Math.max(14, Math.min(36, Math.round((width * height) / 55000)));
+      const maxStep = Math.max(30, Math.min(92, Math.min(width, height) * .16));
+
+      for (let routeIndex = 0; routeIndex < routeCount; routeIndex += 1) {
+        const tone = Math.random() < .44 ? "gold" : "emerald";
+        const margin = 12;
+        let x = randomBetween(margin, Math.max(margin + 1, width - margin));
+        let y = randomBetween(margin, Math.max(margin + 1, height - margin));
+        const route = {
+          tone,
+          color: tone === "gold" ? "rgba(212, 175, 55, 0.16)" : "rgba(16, 185, 129, 0.12)",
+          points: [{ x, y }],
+          pointNodes: [],
+          nodeDistances: [0],
+          segments: [],
+          totalLength: 0
+        };
+        const pointCount = 6 + Math.floor(Math.random() * 5);
+
+        for (let pointIndex = 0; pointIndex < pointCount; pointIndex += 1) {
+          const direction = directions[Math.floor(Math.random() * directions.length)];
+          const stepLength = randomBetween(Math.min(29, maxStep), maxStep);
+          let dx = direction[0];
+          let dy = direction[1];
+          let nextX = x + dx * stepLength;
+          let nextY = y + dy * stepLength;
+          if (nextX < margin || nextX > width - margin) {
+            dx *= -1;
+            nextX = x + dx * stepLength;
+          }
+          if (nextY < margin || nextY > height - margin) {
+            dy *= -1;
+            nextY = y + dy * stepLength;
+          }
+          x = clamp(nextX, margin, Math.max(margin, width - margin));
+          y = clamp(nextY, margin, Math.max(margin, height - margin));
+          route.points.push({ x, y });
+        }
+
+        route.points.forEach((point) => {
+          route.pointNodes.push(registerNode(point.x, point.y, tone, nodeBuckets));
+        });
+        for (let pointIndex = 0; pointIndex < route.points.length - 1; pointIndex += 1) {
+          const start = route.points[pointIndex];
+          const end = route.points[pointIndex + 1];
+          const length = Math.hypot(end.x - start.x, end.y - start.y);
+          const segment = { route, start, end, length, startDistance: route.totalLength };
+          route.segments.push(segment);
+          segments.push(segment);
+          route.totalLength += length;
+          route.nodeDistances.push(route.totalLength);
+        }
+        routes.push(route);
+      }
+
+      const pulseCount = 30;
+      pulses = Array.from({ length: pulseCount }, () => {
+        const route = routes[Math.floor(Math.random() * routes.length)];
+        const distance = Math.random() * route.totalLength;
+        let nextNode = 1;
+        while (nextNode < route.nodeDistances.length - 1 && route.nodeDistances[nextNode] <= distance) {
+          nextNode += 1;
+        }
+        return {
+          route,
+          distance,
+          nextNode,
+          speed: randomBetween(28, 76),
+          tailLength: randomBetween(22, 42),
+          radius: randomBetween(1.6, 2.5),
+          color: Math.random() < .45 ? "#fff8dc" : "#f5d061"
+        };
+      });
+    }
+
+    function addRipple(node) {
+      ripples.push({ node, age: 0, duration: .58 });
+      if (ripples.length > 70) ripples.shift();
+    }
+
+    function pointAtDistance(route, distance) {
+      const target = clamp(distance, 0, route.totalLength);
+      const segment = route.segments.find((item) => target <= item.startDistance + item.length)
+        || route.segments[route.segments.length - 1];
+      const progress = clamp((target - segment.startDistance) / segment.length, 0, 1);
+      return {
+        x: segment.start.x + (segment.end.x - segment.start.x) * progress,
+        y: segment.start.y + (segment.end.y - segment.start.y) * progress
+      };
+    }
+
+    function strokeRouteRange(route, startDistance, endDistance) {
+      ctx.beginPath();
+      let hasPoint = false;
+      route.segments.forEach((segment) => {
+        const segmentEnd = segment.startDistance + segment.length;
+        const visibleStart = Math.max(startDistance, segment.startDistance);
+        const visibleEnd = Math.min(endDistance, segmentEnd);
+        if (visibleEnd <= visibleStart) return;
+        const startPoint = pointAtDistance(route, visibleStart);
+        const endPoint = pointAtDistance(route, visibleEnd);
+        if (!hasPoint) {
+          ctx.moveTo(startPoint.x, startPoint.y);
+          hasPoint = true;
+        } else {
+          ctx.lineTo(startPoint.x, startPoint.y);
+        }
+        ctx.lineTo(endPoint.x, endPoint.y);
+      });
+      if (hasPoint) ctx.stroke();
+    }
+
+    function drawTraces() {
+      ctx.lineWidth = 1.15;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      routes.forEach((route) => {
+        ctx.beginPath();
+        ctx.moveTo(route.points[0].x, route.points[0].y);
+        route.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+        ctx.strokeStyle = route.color;
+        ctx.stroke();
+      });
+    }
+
+    function drawMouseFilaments() {
+      if (!mouse.active || reducedMotion) return;
+      const nearby = nodes
+        .map((node) => ({ node, distance: Math.hypot(node.x - mouse.x, node.y - mouse.y) }))
+        .filter((item) => item.distance < 150)
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 8);
+      ctx.save();
+      ctx.lineWidth = .65;
+      ctx.shadowBlur = 7;
+      ctx.shadowColor = "#d4af37";
+      nearby.forEach(({ node, distance }) => {
+        const alpha = .25 * (1 - distance / 150);
+        ctx.strokeStyle = `rgba(212, 175, 55, ${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(node.x, node.y);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawRipples(delta) {
+      ripples.forEach((ripple) => {
+        ripple.age += delta;
+        const progress = ripple.age / ripple.duration;
+        if (progress >= 1) return;
+        ctx.beginPath();
+        ctx.arc(ripple.node.x, ripple.node.y, ripple.node.radius + progress * 12, 0, Math.PI * 2);
+        ctx.strokeStyle = ripple.node.tone === "gold"
+          ? `rgba(245, 208, 97, ${.55 * (1 - progress)})`
+          : `rgba(99, 221, 175, ${.42 * (1 - progress)})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      ripples = ripples.filter((ripple) => ripple.age < ripple.duration);
+    }
+
+    function drawSparks(delta) {
+      sparks.forEach((spark) => {
+        spark.age += delta;
+        spark.distance += spark.speed * delta * spark.direction;
+        if (spark.age >= spark.lifetime || spark.distance < 0 || spark.distance > spark.route.totalLength) return;
+        const point = pointAtDistance(spark.route, spark.distance);
+        const alpha = 1 - spark.age / spark.lifetime;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = 7;
+        ctx.shadowColor = "#d4af37";
+        ctx.fillStyle = "#fff8dc";
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      sparks = sparks.filter((spark) => spark.age < spark.lifetime
+        && spark.distance >= 0 && spark.distance <= spark.route.totalLength);
+    }
+
+    function drawPulses(delta) {
+      pulses.forEach((pulse) => {
+        pulse.distance += pulse.speed * delta;
+        while (pulse.nextNode < pulse.route.nodeDistances.length
+          && pulse.distance >= pulse.route.nodeDistances[pulse.nextNode]) {
+          addRipple(pulse.route.pointNodes[pulse.nextNode]);
+          pulse.nextNode += 1;
+        }
+        if (pulse.distance >= pulse.route.totalLength) {
+          pulse.route = routes[Math.floor(Math.random() * routes.length)];
+          pulse.distance = 0;
+          pulse.nextNode = 1;
+          return;
+        }
+
+        const head = pointAtDistance(pulse.route, pulse.distance);
+        const tail = Math.max(0, pulse.distance - pulse.tailLength);
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "#f5d061";
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = "#d4af37";
+        strokeRouteRange(pulse.route, tail, pulse.distance);
+        ctx.fillStyle = pulse.color;
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, pulse.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function drawNodes() {
+      nodes.forEach((node) => {
+        const distance = mouse.active ? Math.hypot(node.x - mouse.x, node.y - mouse.y) : Infinity;
+        const energy = distance < 150 ? 1 - distance / 150 : 0;
+        ctx.save();
+        if (energy > 0) {
+          ctx.shadowBlur = 5 + energy * 9;
+          ctx.shadowColor = "#d4af37";
+        }
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.fillStyle = energy > 0
+          ? `rgba(212, 175, 55, ${.18 + energy * .38})`
+          : node.tone === "gold" ? "rgba(212, 175, 55, 0.13)" : "rgba(16, 185, 129, 0.11)";
+        ctx.strokeStyle = node.tone === "gold"
+          ? `rgba(212, 175, 55, ${.32 + energy * .55})`
+          : `rgba(16, 185, 129, ${.27 + energy * .45})`;
+        ctx.lineWidth = .8;
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 1.15, 0, Math.PI * 2);
+        ctx.fillStyle = energy > .35 ? "rgba(255, 248, 220, .85)" : "rgba(16, 19, 17, .9)";
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function render(delta, animate) {
+      ctx.clearRect(0, 0, width, height);
+      drawTraces();
+      drawMouseFilaments();
+      if (animate) {
+        drawRipples(delta);
+        drawSparks(delta);
+        drawPulses(delta);
+      }
+      drawNodes();
+    }
+
+    function resize() {
+      width = Math.max(1, window.innerWidth);
+      height = Math.max(1, window.innerHeight);
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      buildNetwork();
+      render(0, false);
+    }
+
+    function spawnMouseSparks() {
+      const candidates = [];
+      segments.forEach((segment) => {
+        const dx = segment.end.x - segment.start.x;
+        const dy = segment.end.y - segment.start.y;
+        const amount = clamp(((mouse.x - segment.start.x) * dx + (mouse.y - segment.start.y) * dy)
+          / (segment.length * segment.length), 0, 1);
+        const x = segment.start.x + dx * amount;
+        const y = segment.start.y + dy * amount;
+        const distance = Math.hypot(mouse.x - x, mouse.y - y);
+        if (distance < 135) {
+          candidates.push({ segment, distance, routeDistance: segment.startDistance + segment.length * amount });
+        }
+      });
+      candidates.sort((a, b) => a.distance - b.distance);
+      candidates.slice(0, 2).forEach(({ segment, routeDistance }) => {
+        if (sparks.length >= 70) return;
+        sparks.push({
+          route: segment.route,
+          distance: routeDistance,
+          direction: Math.random() < .5 ? -1 : 1,
+          speed: randomBetween(38, 90),
+          age: 0,
+          lifetime: randomBetween(.35, .72)
+        });
+      });
+    }
+
+    function frame(time) {
+      animationFrame = 0;
+      if (document.hidden) return;
+      const delta = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, .04) : 0;
+      lastFrameTime = time;
+      render(delta, true);
+      animationFrame = window.requestAnimationFrame(frame);
+    }
+
+    function startAnimation() {
+      if (!reducedMotion && !document.hidden && !animationFrame) {
+        lastFrameTime = 0;
+        animationFrame = window.requestAnimationFrame(frame);
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      if (resizeFrame) return;
+      resizeFrame = window.requestAnimationFrame(() => {
+        resizeFrame = 0;
+        resize();
+      });
+    }, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+        lastFrameTime = 0;
+      } else {
+        startAnimation();
+      }
+    });
+    if (!reducedMotion) {
+      window.addEventListener("mousemove", (event) => {
+        const now = performance.now();
+        mouse.x = event.clientX;
+        mouse.y = event.clientY;
+        mouse.active = true;
+        if (now - lastSparkTime > 85
+          && Math.hypot(mouse.x - lastMouseX, mouse.y - lastMouseY) > 8) {
+          spawnMouseSparks();
+          lastSparkTime = now;
+          lastMouseX = mouse.x;
+          lastMouseY = mouse.y;
+        }
+      }, { passive: true });
+      document.addEventListener("mouseleave", () => { mouse.active = false; });
+    }
+
+    resize();
+    startAnimation();
+  }
+
   function initCursor() {
     if (!finePointer || reducedMotion) return;
 
@@ -335,6 +746,7 @@
     element.textContent = String(new Date().getFullYear());
   });
 
+  initPCBCanvas();
   initCursor();
   initCardEffects();
   initScrollReveal();
