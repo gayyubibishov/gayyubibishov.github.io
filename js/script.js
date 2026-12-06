@@ -4,6 +4,48 @@
   const menuToggle = document.querySelector(".menu-toggle");
   const nav = document.querySelector(".primary-nav");
 
+  function initThemeSwitcher() {
+    const storageKey = "gayyub-site-theme";
+    const toggle = document.querySelector("[data-theme-toggle]");
+    const icon = toggle?.querySelector(".theme-toggle-icon");
+    const label = toggle?.querySelector(".theme-toggle-label");
+    let savedTheme = null;
+
+    try {
+      savedTheme = window.localStorage.getItem(storageKey);
+    } catch (error) {
+      console.error("Could not read the saved site theme.", error);
+    }
+
+    document.body.classList.toggle("blueprint-theme", savedTheme === "blueprint");
+    if (!toggle || !icon || !label) return;
+
+    function updateToggle(isBlueprint) {
+      toggle.setAttribute("aria-pressed", String(isBlueprint));
+      toggle.setAttribute(
+        "aria-label",
+        isBlueprint
+          ? "Theme: Engineering Blueprint. Switch to Obsidian Night"
+          : "Theme: Obsidian Night. Switch to Engineering Blueprint"
+      );
+      icon.textContent = isBlueprint ? "📐" : "🌙";
+      label.textContent = isBlueprint ? "Blueprint" : "Obsidian";
+    }
+
+    updateToggle(savedTheme === "blueprint");
+    toggle.addEventListener("click", () => {
+      const isBlueprint = !document.body.classList.contains("blueprint-theme");
+      document.body.classList.toggle("blueprint-theme", isBlueprint);
+      updateToggle(isBlueprint);
+      try {
+        window.localStorage.setItem(storageKey, isBlueprint ? "blueprint" : "obsidian");
+      } catch (error) {
+        console.error("Could not save the selected site theme.", error);
+      }
+      window.dispatchEvent(new Event("portfolio-theme-change"));
+    });
+  }
+
   function initPCBCanvas() {
     const canvas = document.querySelector("#pcb-canvas");
     const ctx = canvas?.getContext("2d", { alpha: true });
@@ -38,6 +80,33 @@
       return Math.max(min, Math.min(max, value));
     }
 
+    function getCanvasPalette() {
+      if (document.body.classList.contains("blueprint-theme")) {
+        return {
+          accentRgb: "56, 189, 248",
+          secondaryRgb: "186, 230, 253",
+          accent: "#38bdf8",
+          secondary: "#bae6fd",
+          pulseCore: "#f0f9ff",
+          pulseTail: "#38bdf8",
+          traceAccent: "rgba(56, 189, 248, 0.18)",
+          traceSecondary: "rgba(186, 230, 253, 0.14)",
+          center: "#081b33"
+        };
+      }
+      return {
+        accentRgb: "212, 175, 55",
+        secondaryRgb: "16, 185, 129",
+        accent: "#d4af37",
+        secondary: "#10b981",
+        pulseCore: "#fff8dc",
+        pulseTail: "#f5d061",
+        traceAccent: "rgba(212, 175, 55, 0.16)",
+        traceSecondary: "rgba(16, 185, 129, 0.12)",
+        center: "#101311"
+      };
+    }
+
     function registerNode(x, y, tone, buckets) {
       const cellSize = 10;
       const cellX = Math.floor(x / cellSize);
@@ -67,6 +136,7 @@
       ripples = [];
       sparks = [];
       const nodeBuckets = new Map();
+      const palette = getCanvasPalette();
       const routeCount = Math.max(14, Math.min(36, Math.round((width * height) / 55000)));
       const maxStep = Math.max(30, Math.min(92, Math.min(width, height) * .16));
 
@@ -77,7 +147,7 @@
         let y = randomBetween(margin, Math.max(margin + 1, height - margin));
         const route = {
           tone,
-          color: tone === "gold" ? "rgba(212, 175, 55, 0.16)" : "rgba(16, 185, 129, 0.12)",
+          color: tone === "gold" ? palette.traceAccent : palette.traceSecondary,
           points: [{ x, y }],
           pointNodes: [],
           nodeDistances: [0],
@@ -137,7 +207,7 @@
           speed: randomBetween(28, 76),
           tailLength: randomBetween(22, 42),
           radius: randomBetween(1.6, 2.5),
-          color: Math.random() < .45 ? "#fff8dc" : "#f5d061"
+          color: Math.random() < .45 ? palette.pulseCore : palette.pulseTail
         };
       });
     }
@@ -194,6 +264,7 @@
 
     function drawMouseFilaments() {
       if (!mouse.active || reducedMotion) return;
+      const palette = getCanvasPalette();
       const nearby = nodes
         .map((node) => ({ node, distance: Math.hypot(node.x - mouse.x, node.y - mouse.y) }))
         .filter((item) => item.distance < 150)
@@ -202,10 +273,10 @@
       ctx.save();
       ctx.lineWidth = .65;
       ctx.shadowBlur = 7;
-      ctx.shadowColor = "#d4af37";
+      ctx.shadowColor = palette.accent;
       nearby.forEach(({ node, distance }) => {
         const alpha = .25 * (1 - distance / 150);
-        ctx.strokeStyle = `rgba(212, 175, 55, ${alpha})`;
+        ctx.strokeStyle = `rgba(${palette.accentRgb}, ${alpha})`;
         ctx.beginPath();
         ctx.moveTo(node.x, node.y);
         ctx.lineTo(mouse.x, mouse.y);
@@ -215,15 +286,16 @@
     }
 
     function drawRipples(delta) {
+      const palette = getCanvasPalette();
       ripples.forEach((ripple) => {
         ripple.age += delta;
         const progress = ripple.age / ripple.duration;
         if (progress >= 1) return;
         ctx.beginPath();
         ctx.arc(ripple.node.x, ripple.node.y, ripple.node.radius + progress * 12, 0, Math.PI * 2);
-        ctx.strokeStyle = ripple.node.tone === "gold"
-          ? `rgba(245, 208, 97, ${.55 * (1 - progress)})`
-          : `rgba(99, 221, 175, ${.42 * (1 - progress)})`;
+        const color = ripple.node.tone === "gold" ? palette.accentRgb : palette.secondaryRgb;
+        const opacity = ripple.node.tone === "gold" ? .55 : .42;
+        ctx.strokeStyle = `rgba(${color}, ${opacity * (1 - progress)})`;
         ctx.lineWidth = 1;
         ctx.stroke();
       });
@@ -231,6 +303,7 @@
     }
 
     function drawSparks(delta) {
+      const palette = getCanvasPalette();
       sparks.forEach((spark) => {
         spark.age += delta;
         spark.distance += spark.speed * delta * spark.direction;
@@ -240,8 +313,8 @@
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.shadowBlur = 7;
-        ctx.shadowColor = "#d4af37";
-        ctx.fillStyle = "#fff8dc";
+        ctx.shadowColor = palette.accent;
+        ctx.fillStyle = palette.pulseCore;
         ctx.beginPath();
         ctx.arc(point.x, point.y, 1.25, 0, Math.PI * 2);
         ctx.fill();
@@ -252,6 +325,7 @@
     }
 
     function drawPulses(delta) {
+      const palette = getCanvasPalette();
       pulses.forEach((pulse) => {
         pulse.distance += pulse.speed * delta;
         while (pulse.nextNode < pulse.route.nodeDistances.length
@@ -271,9 +345,9 @@
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineWidth = 1.8;
-        ctx.strokeStyle = "#f5d061";
+        ctx.strokeStyle = palette.pulseTail;
         ctx.shadowBlur = 12;
-        ctx.shadowColor = "#d4af37";
+        ctx.shadowColor = palette.accent;
         strokeRouteRange(pulse.route, tail, pulse.distance);
         ctx.fillStyle = pulse.color;
         ctx.beginPath();
@@ -284,28 +358,31 @@
     }
 
     function drawNodes() {
+      const palette = getCanvasPalette();
       nodes.forEach((node) => {
         const distance = mouse.active ? Math.hypot(node.x - mouse.x, node.y - mouse.y) : Infinity;
         const energy = distance < 150 ? 1 - distance / 150 : 0;
         ctx.save();
         if (energy > 0) {
           ctx.shadowBlur = 5 + energy * 9;
-          ctx.shadowColor = "#d4af37";
+          ctx.shadowColor = palette.accent;
         }
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
         ctx.fillStyle = energy > 0
-          ? `rgba(212, 175, 55, ${.18 + energy * .38})`
-          : node.tone === "gold" ? "rgba(212, 175, 55, 0.13)" : "rgba(16, 185, 129, 0.11)";
+          ? `rgba(${palette.accentRgb}, ${.18 + energy * .38})`
+          : node.tone === "gold"
+            ? `rgba(${palette.accentRgb}, 0.13)`
+            : `rgba(${palette.secondaryRgb}, 0.11)`;
         ctx.strokeStyle = node.tone === "gold"
-          ? `rgba(212, 175, 55, ${.32 + energy * .55})`
-          : `rgba(16, 185, 129, ${.27 + energy * .45})`;
+          ? `rgba(${palette.accentRgb}, ${.32 + energy * .55})`
+          : `rgba(${palette.secondaryRgb}, ${.27 + energy * .45})`;
         ctx.lineWidth = .8;
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(node.x, node.y, 1.15, 0, Math.PI * 2);
-        ctx.fillStyle = energy > .35 ? "rgba(255, 248, 220, .85)" : "rgba(16, 19, 17, .9)";
+        ctx.fillStyle = energy > .35 ? "rgba(240, 249, 255, .9)" : palette.center;
         ctx.fill();
         ctx.restore();
       });
@@ -385,6 +462,10 @@
         resize();
       });
     }, { passive: true });
+    window.addEventListener("portfolio-theme-change", () => {
+      buildNetwork();
+      render(0, false);
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         window.cancelAnimationFrame(animationFrame);
@@ -746,6 +827,7 @@
     element.textContent = String(new Date().getFullYear());
   });
 
+  initThemeSwitcher();
   initPCBCanvas();
   initCursor();
   initCardEffects();
