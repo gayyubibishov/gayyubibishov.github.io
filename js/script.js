@@ -165,13 +165,6 @@
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
     const jokes = [
-      "Dünyada 10 cür insan var: ikilik (binary) say sistemini bilənlər və bilməyənlər! 😄",
-      "Şahmatçının ən pis kabusu nədir? Səhər durub vəzirini itirdiyini görmək! 👑",
-      "Proqramçı niyə qaranlıq otaqda işləyir? Çünki işıqda bug-lar görünür! 🐛",
-      "Elektrikçi niyə şahmatı sevir? Hər gedişdə dövrəni tamamlayır! ⚡♟️",
-      "Robot niyə xəttdən çıxmadı? Çünki həyatında ilk dəfə hər şeyi sensorla ölçmüşdü! 🤖"
-    ];
-    const englishJokes = [
       "There are 10 kinds of people: those who understand binary and those who don't. 😄",
       "Why did the programmer go broke? They used up all their cache. 💸",
       "Why did the chess player bring a ladder? To reach the next level. ♟️",
@@ -179,14 +172,9 @@
       "Why did the robot follow the line? It didn't want to lose its train of thought. 🤖"
     ];
     const fallbacks = [
-      "Maraqlı mövzudur! 🤔 Bunu real Qəyyubla müzakirə etmək lazımdır, amma mən layihələrimdən, şahmatdan və ya ADA-dan danışa bilərəm. Hansından başlayaq? 😄",
-      "Bu sualın cavabını tapmaq üçün bir çay və bir breadboard lazımdır. ☕⚡ İstəsən, layihələrimdən ya da şahmat botlarımdan danışım!",
-      "Məni bir az fikirlətdin! 😄 Mənim ən güclü gedişim layihələr, ADA həyatı və şahmat mövzularındadır. Hansına keçək?"
-    ];
-    const englishFallbacks = [
-      "That’s a fun one to think about! 🤔 I’m best at chatting about my projects, ADA, and chess. Which should we tackle first? 😄",
-      "You’ve got me thinking! 😄 I can tell you about circuits, coding, or my chess bots—pick your next move. ♟️",
-      "I may need a real cup of tea for that one. ☕ Ask me about engineering projects, university life, or chess!"
+      "That’s a fun one to think about! 🤔 Explore my projects, challenge a chess bot, or email me at gibishov27205@ada.edu.az. Which should we tackle first? 😄",
+      "You’ve got me thinking! 😄 Take a look at projects.html, play one of my chess bots, or reach me at gibishov27205@ada.edu.az. Pick your next move! ♟️",
+      "I may need to ask the real Gayyub about that one! Meanwhile, explore my projects, challenge a chess bot, or email me at gibishov27205@ada.edu.az. ☕"
     ];
     let jokeIndex = 0;
     let isOpen = false;
@@ -205,52 +193,28 @@
 
     function getReply(message) {
       const text = normalize(message);
-      const english = (terms) => includesTerm(text, terms);
       if (includesTerm(text, ["elaqe", "email", "mail", "instagram", "linkedin", "yazmaq", "contact"])) {
-        if (english(["contact", "email", "mail", "linkedin", "instagram", "write"])) {
-          return "You can reach me at gibishov27205@ada.edu.az 📩 LinkedIn: linkedin.com/in/gayyubibishov/ · Instagram: @ibisovff. Say hi anytime! 😊";
-        }
-        return "Mənə yazmaq üçün: gibishov27205@ada.edu.az 📩 LinkedIn: linkedin.com/in/gayyubibishov/ · Instagram: @ibisovff. Gəl, söhbət edək! 😊";
+        return "You can reach me at gibishov27205@ada.edu.az 📩 LinkedIn: linkedin.com/in/gayyubibishov/ · Instagram: @ibisovff. Say hi anytime! 😊";
       }
       if (includesTerm(text, ["zarafat", "gulmeli", "joke", "funny", "maraqli", "eylence"])) {
-        const reply = english(["joke", "funny", "engineering", "coding"])
-          ? englishJokes[jokeIndex]
-          : jokes[jokeIndex];
+        const reply = jokes[jokeIndex];
         jokeIndex = (jokeIndex + 1) % jokes.length;
         return reply;
       }
       if (includesTerm(text, ["layihe", "project", "robot", "lego", "transistor", "gate", "hour of code"])) {
-        if (english(["project", "robot", "lego", "transistor", "gate", "hour of code"])) {
-          return "I’ve got three favorite builds: transistor logic gates on a breadboard, an Hour of Code session at Kalbajar School No. 21, and an autonomous line-following LEGO robot! 🔧🚀 Find their videos with the “Watch Video” buttons on projects.html.";
-        }
-        return "Üç sevimli layihəm var: breadboard-da Transistor Logic Gates, Kalbajar School No. 21-də Hour of Code dərsi və xətti izləyən LEGO robotu! 🔧🚀 Hamısının videosu projects.html səhifəsindəki “Watch Video” düymələrindədir.";
+        return "I’ve built three favorite projects: Transistor-Based Logic Gates on a breadboard, an Hour of Code session at Kalbajar School No. 21, and an Autonomous Line-Following LEGO Robot! 🔧🚀 Find their videos with the “Watch Video” buttons on projects.html.";
       }
       if (includesTerm(text, ["sahmat", "chess", "bot", "elo", "oyun"])) {
-        if (english(["chess", "game", "play", "beat", "checkmate"])) {
-          return "Ready for a match? ♟️ Challenge my 300, 1400, or 2100 ELO bots on about.html. Beat the 2100 bot and tea’s on me! ☕😄";
-        }
-        return "Şahmat meydanı hazırdır! ♟️ about.html-də 300, 1400 və 2100 ELO botları ilə oynaya bilərsən. 2100 ELO-lu botumu udsan, məndən sənə bir çay! ☕😄";
+        return "Ready for a match? ♟️ Challenge my 300, 1400, or 2100 ELO bots on about.html. Beat the 2100 bot and tea’s on me! ☕😄";
       }
       if (includesTerm(text, ["kim", "kimsen", "ada", "ixtisas", "oxuyur", "telebe", "who", "study", "student", "university"])) {
-        if (english(["who", "study", "student", "university", "electrical", "engineering", "developer", "speaks"])) {
-          return "I’m Gayyub — I study Electrical Engineering at ADA University in Baku. I code in C and Python, build breadboard circuits, and speak Azerbaijani, English, Turkish, and Russian. ⚡";
-        }
-        return "Mən Qəyyubam — Bakıda ADA Universitetində Elektrik mühəndisliyi oxuyuram. C və Python-da kod yazıram, breadboard-da sxemlər qururam. Azərbaycan, ingilis, türk və rus dillərində danışıram. ⚡";
+        return "I’m Gayyub — an Electrical Engineering student at ADA University in Baku. I code in C and Python, build breadboard circuits, and speak Azerbaijani, English, Turkish, and Russian. ⚡";
       }
       if (includesTerm(text, ["salam", "salamaleykum", "necesen", "hi", "hello", "hey", "how are you", "how s it going"])) {
-        if (english(["hi", "hello", "hey", "how are you", "hows it going"])) {
-          return "Hey there, friend! 🙌 Circuits are behaving and the chessboard is looking good. How are you?";
-        }
-        return "Əleyküm salam, dostum! 🙌 Əla, dövrələr qısaqapanma vermir, şahmatda da vəziyyət stabildir. Sən necəsən?";
+        return "Hey there, friend! 🙌 Great to see you! My circuits are humming and the chessboard is ready. How’s your day going? ⚡";
       }
       if (includesTerm(text, ["ela", "super", "sag ol", "sagol", "tesekkur", "thanks", "cool", "great", "awesome", "qeseng"])) {
-        if (english(["thanks", "cool", "great", "awesome"])) {
-          return "Thanks, friend! You’re bringing more power than a fresh battery. 🔥";
-        }
-        return "Çox sağ ol, dostum! Sənin enerjin də superdir 🔥";
-      }
-      if (english(["what", "why", "how", "please", "tell", "your", "you"])) {
-        return englishFallbacks[Math.floor(Math.random() * englishFallbacks.length)];
+        return "Thanks, friend! You’re bringing more power than a fresh battery. 🔥";
       }
       return fallbacks[Math.floor(Math.random() * fallbacks.length)];
     }
@@ -283,7 +247,7 @@
         dots.append(document.createElement("i"));
       }
       const label = document.createElement("span");
-      label.textContent = "Gayyub yazır...";
+      label.textContent = "Gayyub is typing...";
       indicator.append(dots, label);
       message.append(indicator);
       messages.append(message);
