@@ -650,6 +650,149 @@
     window.setTimeout(typeNext, 2400);
   }
 
+  function initCircuitLab() {
+    const dialog = document.querySelector("#circuit-modal");
+    const openButton = document.querySelector("[data-circuit-open]");
+    if (!dialog || !openButton) return;
+
+    const closeButton = dialog.querySelector("[data-circuit-close]");
+    const resetButton = dialog.querySelector("[data-circuit-reset]");
+    const nextButton = dialog.querySelector("[data-circuit-next]");
+    const levelLabel = dialog.querySelector("#circuit-level-label");
+    const progress = dialog.querySelector("#circuit-progress");
+    const progressFill = dialog.querySelector("#circuit-progress-fill");
+    const hint = dialog.querySelector("#circuit-hint");
+    const expression = dialog.querySelector("#circuit-expression");
+    const diagram = dialog.querySelector("#circuit-diagram");
+    const led = dialog.querySelector("[data-circuit-led]");
+    const outputLabel = dialog.querySelector("#circuit-output-label");
+    const status = dialog.querySelector("#circuit-status");
+    const inputButtons = [...dialog.querySelectorAll("[data-circuit-input]")];
+    if (!closeButton || !resetButton || !nextButton || !levelLabel || !progress || !progressFill
+      || !hint || !expression || !diagram || !led || !outputLabel || !status || !inputButtons.length) return;
+
+    const levels = [
+      {
+        hint: "AND: both inputs must be HIGH (1) for the LED to turn on.",
+        expression: "Y = A AND B",
+        inputs: ["A", "B"],
+        diagram: '<text class="circuit-svg-label" x="14" y="52">A</text><path class="circuit-wire" data-wire="A" d="M30 52 H120"/><text class="circuit-svg-label" x="14" y="112">B</text><path class="circuit-wire" data-wire="B" d="M30 112 H120"/><rect class="circuit-gate" x="120" y="34" width="92" height="96" rx="8"/><text class="circuit-gate-label" x="166" y="82">AND</text><path class="circuit-wire" data-wire="OUT" d="M212 82 H348"/><circle class="circuit-node" data-wire="OUT" cx="348" cy="82" r="4"/><text class="circuit-svg-label" x="354" y="82">Y</text>',
+        signals: ({ A, B }) => ({ A, B, OUT: A && B })
+      },
+      {
+        hint: "XOR: the output is HIGH only when the two inputs differ.",
+        expression: "Y = A XOR B",
+        inputs: ["A", "B"],
+        diagram: '<text class="circuit-svg-label" x="14" y="52">A</text><path class="circuit-wire" data-wire="A" d="M30 52 H120"/><text class="circuit-svg-label" x="14" y="112">B</text><path class="circuit-wire" data-wire="B" d="M30 112 H120"/><rect class="circuit-gate" x="120" y="34" width="92" height="96" rx="8"/><text class="circuit-gate-label" x="166" y="82">XOR</text><path class="circuit-wire" data-wire="OUT" d="M212 82 H348"/><circle class="circuit-node" data-wire="OUT" cx="348" cy="82" r="4"/><text class="circuit-svg-label" x="354" y="82">Y</text>',
+        signals: ({ A, B }) => ({ A, B, OUT: A !== B })
+      },
+      {
+        hint: "(A AND B) OR C: turn on both A and B, or turn on C.",
+        expression: "Y = (A AND B) OR C",
+        inputs: ["A", "B", "C"],
+        diagram: '<text class="circuit-svg-label" x="8" y="43">A</text><path class="circuit-wire" data-wire="A" d="M24 43 H108"/><text class="circuit-svg-label" x="8" y="69">B</text><path class="circuit-wire" data-wire="B" d="M24 69 H108"/><rect class="circuit-gate" x="108" y="24" width="80" height="62" rx="8"/><text class="circuit-gate-label" x="148" y="55">AND</text><path class="circuit-wire" data-wire="AB" d="M188 55 H207 V72 H224"/><text class="circuit-svg-label" x="8" y="140">C</text><path class="circuit-wire" data-wire="C" d="M24 136 H207 V100 H224"/><rect class="circuit-gate" x="224" y="48" width="76" height="76" rx="8"/><text class="circuit-gate-label" x="262" y="86">OR</text><path class="circuit-wire" data-wire="OUT" d="M300 86 H350"/><circle class="circuit-node" data-wire="OUT" cx="350" cy="86" r="4"/><text class="circuit-svg-label" x="356" y="86">Y</text>',
+        signals: ({ A, B, C }) => {
+          const AB = A && B;
+          return { A, B, C, AB, OUT: AB || C };
+        }
+      },
+      {
+        hint: "A AND (NOT B): A must be HIGH while B is LOW.",
+        expression: "Y = A AND (NOT B)",
+        inputs: ["A", "B"],
+        diagram: '<text class="circuit-svg-label" x="8" y="66">A</text><path class="circuit-wire" data-wire="A" d="M24 66 H218"/><text class="circuit-svg-label" x="8" y="139">B</text><path class="circuit-wire" data-wire="B" d="M24 136 H110"/><rect class="circuit-gate" x="110" y="115" width="62" height="42" rx="7"/><text class="circuit-gate-label" x="141" y="136">NOT</text><circle class="circuit-node" data-wire="NB" cx="178" cy="136" r="4"/><path class="circuit-wire" data-wire="NB" d="M182 136 H198 V100 H218"/><rect class="circuit-gate" x="218" y="42" width="86" height="82" rx="8"/><text class="circuit-gate-label" x="261" y="83">AND</text><path class="circuit-wire" data-wire="OUT" d="M304 83 H350"/><circle class="circuit-node" data-wire="OUT" cx="350" cy="83" r="4"/><text class="circuit-svg-label" x="356" y="83">Y</text>',
+        signals: ({ A, B }) => {
+          const NB = !B;
+          return { A, B, NB, OUT: A && NB };
+        }
+      },
+      {
+        hint: "(A XOR B) AND (NOT C): A and B must differ, while C is LOW.",
+        expression: "Y = (A XOR B) AND (NOT C)",
+        inputs: ["A", "B", "C"],
+        diagram: '<text class="circuit-svg-label" x="8" y="42">A</text><path class="circuit-wire" data-wire="A" d="M24 42 H100"/><text class="circuit-svg-label" x="8" y="66">B</text><path class="circuit-wire" data-wire="B" d="M24 66 H100"/><rect class="circuit-gate" x="100" y="22" width="82" height="64" rx="8"/><text class="circuit-gate-label" x="141" y="54">XOR</text><path class="circuit-wire" data-wire="X" d="M182 54 H200 V75 H220"/><text class="circuit-svg-label" x="8" y="143">C</text><path class="circuit-wire" data-wire="C" d="M24 138 H100"/><rect class="circuit-gate" x="100" y="116" width="65" height="44" rx="7"/><text class="circuit-gate-label" x="132" y="138">NOT</text><circle class="circuit-node" data-wire="NC" cx="171" cy="138" r="4"/><path class="circuit-wire" data-wire="NC" d="M175 138 H198 V106 H220"/><rect class="circuit-gate" x="220" y="56" width="84" height="76" rx="8"/><text class="circuit-gate-label" x="262" y="94">AND</text><path class="circuit-wire" data-wire="OUT" d="M304 94 H350"/><circle class="circuit-node" data-wire="OUT" cx="350" cy="94" r="4"/><text class="circuit-svg-label" x="356" y="94">Y</text>',
+        signals: ({ A, B, C }) => {
+          const X = A !== B;
+          const NC = !C;
+          return { A, B, C, X, NC, OUT: X && NC };
+        }
+      }
+    ];
+    const values = { A: 0, B: 0, C: 0 };
+    let levelIndex = 0;
+
+    function renderLevel() {
+      const level = levels[levelIndex];
+      const signals = level.signals(values);
+      const isSolved = Boolean(signals.OUT);
+      levelLabel.textContent = `LEVEL ${levelIndex + 1} / ${levels.length}`;
+      progress.setAttribute("aria-valuenow", String(levelIndex + 1));
+      progressFill.style.width = `${((levelIndex + 1) / levels.length) * 100}%`;
+      hint.textContent = level.hint;
+      expression.textContent = level.expression;
+      diagram.innerHTML = level.diagram;
+      diagram.setAttribute("aria-label", `${level.expression} circuit diagram`);
+      inputButtons.forEach((button) => {
+        const key = button.dataset.circuitInput;
+        const value = values[key];
+        button.hidden = !level.inputs.includes(key);
+        button.setAttribute("aria-checked", String(Boolean(value)));
+        button.setAttribute("aria-label", `Input ${key}: ${value}`);
+        const valueLabel = dialog.querySelector(`[data-circuit-value="${key}"]`);
+        if (valueLabel) valueLabel.textContent = String(value);
+      });
+      diagram.querySelectorAll("[data-wire]").forEach((wire) => {
+        const isOn = Boolean(signals[wire.dataset.wire]);
+        wire.classList.toggle("signal-on", isOn);
+        wire.classList.toggle("signal-off", !isOn);
+      });
+      led.classList.toggle("is-lit", isSolved);
+      outputLabel.textContent = `OUTPUT ${Number(isSolved)}`;
+      status.textContent = isSolved
+        ? "Circuit solved — the target LED is on."
+        : "Adjust the switches until the output reaches 1.";
+      status.classList.toggle("is-solved", isSolved);
+      nextButton.hidden = !isSolved;
+      nextButton.textContent = levelIndex === levels.length - 1 ? "Play Again" : "Next Level →";
+    }
+
+    function resetInputs() {
+      values.A = 0;
+      values.B = 0;
+      values.C = 0;
+      renderLevel();
+    }
+
+    inputButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.circuitInput;
+        values[key] = values[key] ? 0 : 1;
+        renderLevel();
+      });
+    });
+    resetButton.addEventListener("click", resetInputs);
+    nextButton.addEventListener("click", () => {
+      levelIndex = levelIndex === levels.length - 1 ? 0 : levelIndex + 1;
+      resetInputs();
+    });
+    openButton.addEventListener("click", () => {
+      if (dialog.open) return;
+      dialog.showModal();
+      closeButton.focus({ preventScroll: true });
+    });
+    closeButton.addEventListener("click", () => dialog.close());
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && dialog.open) {
+        event.preventDefault();
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    renderLevel();
+  }
+
   if (menuToggle && nav) {
     menuToggle.addEventListener("click", () => {
       const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
@@ -677,6 +820,7 @@
   initCardEffects();
   initScrollReveal();
   initTypingEffect();
+  initCircuitLab();
   const board = document.querySelector("#chessboard");
   if (!board) return;
 

@@ -91,7 +91,11 @@
           <a class="text-link" href="projects.html">All projects <span aria-hidden="true">→</span></a>
         </div>
         <div class="mini-project-grid">
-          <a class="mini-project" href="projects.html#logic-gates"><span class="mini-project-number">01</span><span class="mini-project-name">Transistor Logic Gates</span><span class="mini-project-arrow">↗</span></a>
+          <div class="mini-project circuit-project-card">
+            <span class="mini-project-number">01</span>
+            <a class="mini-project-name circuit-project-link" href="projects.html#logic-gates"><span>Transistor Logic Gates</span><span class="mini-project-arrow" aria-hidden="true">↗</span></a>
+            <button class="circuit-launch-button" type="button" data-circuit-open>Play Circuit Lab <span aria-hidden="true">↗</span></button>
+          </div>
           <a class="mini-project" href="projects.html#hour-of-code"><span class="mini-project-number">02</span><span class="mini-project-name">Hour of Code</span><span class="mini-project-arrow">↗</span></a>
           <a class="mini-project" href="projects.html#robotics"><span class="mini-project-number">03</span><span class="mini-project-name">Line-Following Robot</span><span class="mini-project-arrow">↗</span></a>
         </div>
@@ -108,5 +112,54 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
+  <dialog class="circuit-modal" id="circuit-modal" aria-labelledby="circuit-title">
+    <div class="circuit-modal-content">
+      <header class="circuit-modal-header">
+        <div>
+          <p class="circuit-eyebrow">CIRCUIT UNLOCK · LOGIC GATE SIMULATOR</p>
+          <h2 id="circuit-title">Circuit Lab</h2>
+        </div>
+        <button class="circuit-close-button" type="button" data-circuit-close aria-label="Close Circuit Lab">×</button>
+      </header>
+      <div class="circuit-level-bar">
+        <span class="circuit-level-label" id="circuit-level-label">LEVEL 1 / 5</span>
+        <div class="circuit-progress" id="circuit-progress" role="progressbar" aria-label="Circuit level progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+          <span id="circuit-progress-fill"></span>
+        </div>
+      </div>
+      <p class="circuit-hint" id="circuit-hint"></p>
+      <div class="circuit-lab-layout">
+        <section class="circuit-input-panel" aria-label="Circuit inputs and target LED">
+          <p class="circuit-panel-kicker">INPUT SWITCHES</p>
+          <div class="circuit-input-list">
+            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="A">
+              <span class="circuit-input-label">A</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="A">0</span>
+            </button>
+            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="B">
+              <span class="circuit-input-label">B</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="B">0</span>
+            </button>
+            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="C">
+              <span class="circuit-input-label">C</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="C">0</span>
+            </button>
+          </div>
+          <div class="circuit-target-led">
+            <span class="circuit-led-bulb" data-circuit-led aria-hidden="true"></span>
+            <span><span class="circuit-led-caption">TARGET LED</span><strong id="circuit-output-label">OUTPUT 0</strong></span>
+          </div>
+        </section>
+        <section class="circuit-diagram-panel" aria-label="Live circuit diagram">
+          <div class="circuit-diagram-heading"><span>LIVE SIGNAL PATH</span><span id="circuit-expression"></span></div>
+          <div class="circuit-svg-wrap">
+            <svg class="circuit-svg" id="circuit-diagram" viewBox="0 0 400 180" role="img" aria-label="Live logic gate circuit diagram"></svg>
+          </div>
+          <p class="circuit-status" id="circuit-status" role="status" aria-live="polite">Set the inputs to turn the target LED on.</p>
+        </section>
+      </div>
+      <footer class="circuit-modal-footer">
+        <button class="circuit-reset-button" type="button" data-circuit-reset>Reset</button>
+        <button class="circuit-next-button" type="button" data-circuit-next hidden>Next Level <span aria-hidden="true">→</span></button>
+      </footer>
+    </div>
+  </dialog>
 </body>
 </html>
