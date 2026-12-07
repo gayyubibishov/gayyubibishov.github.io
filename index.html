@@ -91,16 +91,16 @@
           <a class="text-link" href="projects.html">All projects <span aria-hidden="true">→</span></a>
         </div>
         <div class="mini-project-grid">
-          <div class="mini-project circuit-project-card">
+          <a class="mini-project" href="projects.html#logic-gates">
             <span class="mini-project-number">01</span>
-            <a class="mini-project-name circuit-project-link" href="projects.html#logic-gates"><span>Transistor Logic Gates</span><span class="mini-project-arrow" aria-hidden="true">↗</span></a>
-            <button class="circuit-launch-button" type="button" data-circuit-open>Play Circuit Lab <span aria-hidden="true">↗</span></button>
-          </div>
-          <div class="mini-project bug-project-card">
+            <span class="mini-project-name">Transistor Logic Gates</span>
+            <span class="mini-project-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="mini-project" href="projects.html#hour-of-code">
             <span class="mini-project-number">02</span>
-            <a class="mini-project-name bug-project-link" href="projects.html#hour-of-code"><span>Hour of Code / MakeCode</span><span class="mini-project-arrow" aria-hidden="true">↗</span></a>
-            <button class="bug-launch-button" type="button" data-bug-open>Play Bug Arena <span aria-hidden="true">↗</span></button>
-          </div>
+            <span class="mini-project-name">Hour of Code / MakeCode</span>
+            <span class="mini-project-arrow" aria-hidden="true">↗</span>
+          </a>
           <a class="mini-project" href="projects.html#robotics"><span class="mini-project-number">03</span><span class="mini-project-name">Line-Following Robot</span><span class="mini-project-arrow">↗</span></a>
         </div>
       </section>
@@ -116,99 +116,5 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
-  <dialog class="circuit-modal" id="circuit-modal" aria-labelledby="circuit-title">
-    <div class="circuit-modal-content">
-      <header class="circuit-modal-header">
-        <div>
-          <p class="circuit-eyebrow">CIRCUIT UNLOCK · LOGIC GATE SIMULATOR</p>
-          <h2 id="circuit-title">Circuit Lab</h2>
-        </div>
-        <button class="circuit-close-button" type="button" data-circuit-close aria-label="Close Circuit Lab">×</button>
-      </header>
-      <div class="circuit-level-bar">
-        <span class="circuit-level-label" id="circuit-level-label">LEVEL 1 / 5</span>
-        <div class="circuit-progress" id="circuit-progress" role="progressbar" aria-label="Circuit level progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
-          <span id="circuit-progress-fill"></span>
-        </div>
-      </div>
-      <p class="circuit-hint" id="circuit-hint"></p>
-      <div class="circuit-lab-layout">
-        <section class="circuit-input-panel" aria-label="Circuit inputs and target LED">
-          <p class="circuit-panel-kicker">INPUT SWITCHES</p>
-          <div class="circuit-input-list">
-            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="A">
-              <span class="circuit-input-label">A</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="A">0</span>
-            </button>
-            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="B">
-              <span class="circuit-input-label">B</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="B">0</span>
-            </button>
-            <button class="circuit-input-toggle" type="button" role="switch" aria-checked="false" data-circuit-input="C">
-              <span class="circuit-input-label">C</span><span class="circuit-switch-track" aria-hidden="true"><span></span></span><span class="circuit-input-value" data-circuit-value="C">0</span>
-            </button>
-          </div>
-          <div class="circuit-target-led">
-            <span class="circuit-led-bulb" data-circuit-led aria-hidden="true"></span>
-            <span><span class="circuit-led-caption">TARGET LED</span><strong id="circuit-output-label">OUTPUT 0</strong></span>
-          </div>
-        </section>
-        <section class="circuit-diagram-panel" aria-label="Live circuit diagram">
-          <div class="circuit-diagram-heading"><span>LIVE SIGNAL PATH</span><span id="circuit-expression"></span></div>
-          <div class="circuit-svg-wrap">
-            <svg class="circuit-svg" id="circuit-diagram" viewBox="0 0 400 180" role="img" aria-label="Live logic gate circuit diagram"></svg>
-          </div>
-          <p class="circuit-status" id="circuit-status" role="status" aria-live="polite">Set the inputs to turn the target LED on.</p>
-        </section>
-      </div>
-      <footer class="circuit-modal-footer">
-        <button class="circuit-reset-button" type="button" data-circuit-reset>Reset</button>
-        <button class="circuit-next-button" type="button" data-circuit-next hidden>Next Level <span aria-hidden="true">→</span></button>
-      </footer>
-    </div>
-  </dialog>
-  <dialog class="circuit-modal bug-arena-modal" id="bug-arena-modal" aria-labelledby="bug-arena-title">
-    <div class="circuit-modal-content">
-      <header class="circuit-modal-header">
-        <div>
-          <p class="circuit-eyebrow">BUG ARENA · MAKECODE MINI LAB</p>
-          <h2 id="bug-arena-title">Paint the pattern</h2>
-        </div>
-        <button class="circuit-close-button" type="button" data-bug-close aria-label="Close Bug Arena">×</button>
-      </header>
-      <div class="circuit-level-bar">
-        <span class="circuit-level-label" id="bug-level-label">LEVEL 1 / 4</span>
-        <div class="circuit-progress" id="bug-progress" role="progressbar" aria-label="Bug Arena level progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">
-          <span id="bug-progress-fill"></span>
-        </div>
-      </div>
-      <p class="circuit-hint" id="bug-hint"></p>
-      <div class="bug-arena-layout">
-        <section class="bug-board-panel" aria-label="Bug Arena board">
-          <div class="bug-panel-heading"><span>6 × 6 ARENA</span><span id="bug-direction-label">FACING EAST</span></div>
-          <div class="bug-grid" id="bug-grid" role="grid" aria-label="Six by six Bug Arena grid"></div>
-          <div class="bug-board-legend"><span><i class="bug-legend-target"></i> TARGET</span><span><i class="bug-legend-painted"></i> PAINTED</span></div>
-        </section>
-        <section class="bug-code-panel" aria-label="Code blocks and program">
-          <p class="circuit-panel-kicker">BUILD A PROGRAM</p>
-          <div class="bug-block-palette" role="group" aria-label="Available code blocks">
-            <button class="bug-code-block move-block" type="button" data-bug-command="move"><span aria-hidden="true">↑</span> Move Forward</button>
-            <button class="bug-code-block turn-block" type="button" data-bug-command="left"><span aria-hidden="true">↶</span> Turn Left</button>
-            <button class="bug-code-block turn-block" type="button" data-bug-command="right"><span aria-hidden="true">↷</span> Turn Right</button>
-            <button class="bug-code-block paint-block" type="button" data-bug-command="paint"><span aria-hidden="true">●</span> Paint Tile</button>
-            <button class="bug-code-block repeat-block" type="button" data-bug-command="repeat"><span aria-hidden="true">↻</span> Repeat 3x <small>move + paint</small></button>
-          </div>
-          <div class="bug-workspace-heading"><span>PROGRAM WORKSPACE</span><span id="bug-step-indicator">0 / 0</span></div>
-          <ol class="bug-workspace" id="bug-workspace" aria-label="Queued program"></ol>
-          <p class="bug-workspace-hint">Tap a queued block to remove it. Repeat 3x moves forward and paints each tile three times.</p>
-        </section>
-      </div>
-      <div class="bug-status" id="bug-status" role="status" aria-live="polite">Queue blocks, then run your code.</div>
-      <footer class="circuit-modal-footer bug-controls">
-        <button class="bug-run-button" type="button" data-bug-run>Run Code</button>
-        <button class="bug-step-button" type="button" data-bug-step>Step</button>
-        <button class="circuit-reset-button bug-clear-button" type="button" data-bug-clear>Clear</button>
-        <button class="circuit-next-button bug-next-button" type="button" data-bug-next hidden>Next Level <span aria-hidden="true">→</span></button>
-      </footer>
-    </div>
-  </dialog>
 </body>
 </html>
