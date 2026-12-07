@@ -651,9 +651,8 @@
   }
 
   function initLogicLab() {
-    const dialog = document.querySelector("#logic-lab-modal");
-    const openButtons = [...document.querySelectorAll("[data-logic-lab-open]")];
-    if (!dialog || !openButtons.length) return;
+    const dialog = document.querySelector("#logicGateModal");
+    if (!dialog) return;
 
     const closeButton = dialog.querySelector("[data-logic-close]");
     const modeButtons = [...dialog.querySelectorAll("[data-logic-mode]")];
@@ -894,14 +893,17 @@
       render();
     }
 
-    openButtons.forEach((button) => {
-      button.addEventListener("click", () => {
-        if (dialog.open) return;
-        dialog.showModal();
-        closeButton.focus({ preventScroll: true });
-      });
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const trigger = event.target.closest("[data-open-logic-sim], .open-logic-sim-btn, [data-logic-lab-open]");
+      if (!trigger) return;
+      if (!dialog.open) dialog.showModal();
+      dialog.classList.add("active");
+      render();
+      closeButton.focus({ preventScroll: true });
     });
     closeButton.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.classList.remove("active"));
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && dialog.open) {
         event.preventDefault();

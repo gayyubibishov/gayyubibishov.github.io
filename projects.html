@@ -50,8 +50,10 @@
             <p>I designed and wired AND, OR, NOT, and XOR gates from scratch on breadboards. Building each gate from transistors made the logic feel tangible: the output wasn’t just a truth table, it was a circuit I could probe and debug.</p>
             <div class="tag-list"><span>Transistors</span><span>Breadboard</span><span>Digital Logic</span><span>Prototyping</span></div>
             <div class="project-outcome"><span class="outcome-mark">↗</span><span>FROM BOOLEAN LOGIC TO A WORKING CIRCUIT</span></div>
-            <a href="https://www.youtube.com/watch?v=ek9hLYoIJ4E" target="_blank" rel="noopener noreferrer" class="watch-video-btn"><svg class="watch-video-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>Watch Video</a>
-            <button class="logic-lab-trigger" type="button" data-logic-lab-open>Open Logic Gate Simulator <span aria-hidden="true">↗</span></button>
+            <div class="project-actions">
+              <a href="https://www.youtube.com/watch?v=ek9hLYoIJ4E" target="_blank" rel="noopener noreferrer" class="watch-video-btn"><svg class="watch-video-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>Watch Video</a>
+              <button class="logic-lab-trigger" type="button" data-logic-lab-open data-open-logic-sim>Open Logic Gate Simulator <span aria-hidden="true">↗</span></button>
+            </div>
           </div>
         </article>
         <article class="project-card project-card-reverse" id="hour-of-code">
@@ -88,7 +90,7 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
-    <dialog class="logic-lab-dialog" id="logic-lab-modal" aria-labelledby="logic-lab-title">
+    <dialog class="logic-lab-dialog" id="logicGateModal" aria-labelledby="logic-lab-title">
       <div class="logic-lab-shell">
         <header class="logic-lab-header">
           <div>
