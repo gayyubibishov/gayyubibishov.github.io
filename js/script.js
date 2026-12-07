@@ -524,11 +524,34 @@
     document.body.append(ring, follower);
     document.body.classList.add("has-custom-cursor");
 
+    let activeDialog = [...document.querySelectorAll("dialog[open]")].pop() || null;
     let pointerX = -100;
     let pointerY = -100;
     let followerX = pointerX;
     let followerY = pointerY;
     let animationFrame = 0;
+
+    function syncCursorLayer() {
+      if (!activeDialog || !activeDialog.open) {
+        activeDialog = [...document.querySelectorAll("dialog[open]")].pop() || null;
+      }
+      const parent = activeDialog || document.body;
+      if (ring.parentElement !== parent || follower.parentElement !== parent) {
+        parent.append(ring, follower);
+      }
+    }
+
+    const dialogObserver = new MutationObserver((records) => {
+      const newlyOpened = records
+        .filter((record) => record.target instanceof HTMLDialogElement && record.target.open)
+        .map((record) => record.target)
+        .pop();
+      if (newlyOpened) activeDialog = newlyOpened;
+      if (activeDialog && !activeDialog.open) activeDialog = null;
+      syncCursorLayer();
+    });
+    dialogObserver.observe(document.body, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
+    syncCursorLayer();
 
     function moveFollower() {
       followerX += (pointerX - followerX) * 0.18;
@@ -652,6 +675,7 @@
 
   function initCircuitLab() {
     const dialog = document.querySelector("#circuit-modal");
+    const bugDialog = document.querySelector("#bug-arena-modal");
     const openButton = document.querySelector("[data-circuit-open]");
     if (!dialog || !openButton) return;
 
@@ -777,6 +801,7 @@
     });
     openButton.addEventListener("click", () => {
       if (dialog.open) return;
+      if (bugDialog?.open) bugDialog.close();
       dialog.showModal();
       closeButton.focus({ preventScroll: true });
     });
@@ -791,6 +816,355 @@
       if (event.target === dialog) dialog.close();
     });
     renderLevel();
+  }
+
+  function initBugArena() {
+    const dialog = document.querySelector("#bug-arena-modal");
+    const openButton = document.querySelector("[data-bug-open]");
+    if (!dialog || !openButton) return;
+
+    const closeButton = dialog.querySelector("[data-bug-close]");
+    const grid = dialog.querySelector("#bug-grid");
+    const levelLabel = dialog.querySelector("#bug-level-label");
+    const progress = dialog.querySelector("#bug-progress");
+    const progressFill = dialog.querySelector("#bug-progress-fill");
+    const hint = dialog.querySelector("#bug-hint");
+    const directionLabel = dialog.querySelector("#bug-direction-label");
+    const workspace = dialog.querySelector("#bug-workspace");
+    const stepIndicator = dialog.querySelector("#bug-step-indicator");
+    const status = dialog.querySelector("#bug-status");
+    const runButton = dialog.querySelector("[data-bug-run]");
+    const stepButton = dialog.querySelector("[data-bug-step]");
+    const clearButton = dialog.querySelector("[data-bug-clear]");
+    const nextButton = dialog.querySelector("[data-bug-next]");
+    const blockButtons = [...dialog.querySelectorAll("[data-bug-command]")];
+    if (!closeButton || !grid || !levelLabel || !progress || !progressFill || !hint
+      || !directionLabel || !workspace || !stepIndicator || !status || !runButton
+      || !stepButton || !clearButton || !nextButton || !blockButtons.length) return;
+
+    const directions = ["NORTH", "EAST", "SOUTH", "WEST"];
+    const directionArrows = ["↑", "→", "↓", "←"];
+    const movement = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    const commandLabels = {
+      move: "MOVE FORWARD",
+      left: "TURN LEFT",
+      right: "TURN RIGHT",
+      paint: "PAINT TILE",
+      repeat: "REPEAT 3X"
+    };
+    const levels = [
+      {
+        hint: "Paint your starting tile, then move east and paint two more in a row.",
+        start: { row: 4, column: 1, direction: 1 },
+        targets: [[4, 1], [4, 2], [4, 3]]
+      },
+      {
+        hint: "Build an L: paint three tiles across, turn left, move once, and paint.",
+        start: { row: 3, column: 1, direction: 1 },
+        targets: [[3, 1], [3, 2], [3, 3], [2, 3]]
+      },
+      {
+        hint: "Trace a 2 × 2 square clockwise. Paint each tile and turn at the corners.",
+        start: { row: 2, column: 2, direction: 1 },
+        targets: [[2, 2], [2, 3], [3, 3], [3, 2]]
+      },
+      {
+        hint: "Repeat 3x runs a move-and-paint cycle. Start just west of the target row.",
+        start: { row: 1, column: 1, direction: 1 },
+        targets: [[1, 2], [1, 3], [1, 4]]
+      }
+    ];
+    let levelIndex = 0;
+    let row = 0;
+    let column = 0;
+    let direction = 0;
+    let program = [];
+    let nextStep = 0;
+    let runningIndex = -1;
+    let painted = new Set();
+    let targetCells = new Set();
+    let statusMessage = "";
+    let isRunning = false;
+    let isSolved = false;
+    let runVersion = 0;
+
+    function currentLevel() {
+      return levels[levelIndex];
+    }
+
+    function cellKey(cellRow, cellColumn) {
+      return `${cellRow},${cellColumn}`;
+    }
+
+    function renderStatus() {
+      status.textContent = statusMessage;
+      status.classList.toggle("is-complete", isSolved);
+    }
+
+    function renderBoard() {
+      const bugPosition = cellKey(row, column);
+      grid.replaceChildren();
+      for (let cellRow = 0; cellRow < 6; cellRow += 1) {
+        for (let cellColumn = 0; cellColumn < 6; cellColumn += 1) {
+          const key = cellKey(cellRow, cellColumn);
+          const isTarget = targetCells.has(key);
+          const isPainted = painted.has(key);
+          const hasBug = key === bugPosition;
+          const cell = document.createElement("div");
+          cell.className = "bug-cell";
+          cell.setAttribute("role", "gridcell");
+          cell.dataset.row = String(cellRow);
+          cell.dataset.column = String(cellColumn);
+          if (isTarget) cell.classList.add("is-target");
+          if (isPainted) cell.classList.add("is-painted");
+          const state = [
+            `row ${cellRow + 1}, column ${cellColumn + 1}`,
+            isTarget ? "target tile" : "",
+            isPainted ? "painted" : "",
+            hasBug ? `bug facing ${directions[direction].toLowerCase()}` : ""
+          ].filter(Boolean).join(", ");
+          cell.setAttribute("aria-label", state);
+          if (isTarget) {
+            const targetDot = document.createElement("span");
+            targetDot.className = "bug-target-dot";
+            targetDot.setAttribute("aria-hidden", "true");
+            cell.append(targetDot);
+          }
+          if (hasBug) {
+            const bug = document.createElement("span");
+            const glyph = document.createElement("span");
+            const arrow = document.createElement("span");
+            bug.className = "bug-sprite";
+            bug.setAttribute("aria-hidden", "true");
+            glyph.className = "bug-glyph";
+            glyph.textContent = "🐞";
+            arrow.className = "bug-direction";
+            arrow.textContent = directionArrows[direction];
+            bug.append(glyph, arrow);
+            cell.append(bug);
+          }
+          grid.append(cell);
+        }
+      }
+      directionLabel.textContent = `FACING ${directions[direction]}`;
+    }
+
+    function renderWorkspace() {
+      workspace.replaceChildren();
+      program.forEach((command, index) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        const number = document.createElement("span");
+        const label = document.createElement("span");
+        const remove = document.createElement("span");
+        button.type = "button";
+        button.className = "bug-queued-block";
+        button.classList.toggle("is-current", index === runningIndex);
+        button.setAttribute("aria-label", `Remove ${commandLabels[command]} block ${index + 1}`);
+        number.className = "bug-queue-index";
+        number.textContent = String(index + 1).padStart(2, "0");
+        label.className = "bug-command-name";
+        label.textContent = commandLabels[command];
+        remove.className = "bug-remove-mark";
+        remove.setAttribute("aria-hidden", "true");
+        remove.textContent = "×";
+        button.append(number, label, remove);
+        button.addEventListener("click", () => {
+          if (isRunning) return;
+          program.splice(index, 1);
+          resetBoard("Block removed. Run the program to try again.");
+        });
+        item.append(button);
+        workspace.append(item);
+      });
+      stepIndicator.textContent = `${Math.min(nextStep, program.length)} / ${program.length}`;
+    }
+
+    function renderControls() {
+      blockButtons.forEach((button) => {
+        button.disabled = isRunning || isSolved || program.length >= 24;
+      });
+      runButton.disabled = isRunning || isSolved || nextStep >= program.length;
+      runButton.textContent = isRunning ? "Running..." : "Run Code";
+      stepButton.disabled = isRunning || isSolved || nextStep >= program.length;
+      clearButton.disabled = isRunning;
+      nextButton.hidden = !isSolved;
+      nextButton.disabled = isRunning;
+      nextButton.textContent = levelIndex === levels.length - 1 ? "Play Again" : "Next Level →";
+    }
+
+    function render() {
+      const level = currentLevel();
+      levelLabel.textContent = `LEVEL ${levelIndex + 1} / ${levels.length}`;
+      progress.setAttribute("aria-valuenow", String(levelIndex + 1));
+      progressFill.style.width = `${((levelIndex + 1) / levels.length) * 100}%`;
+      hint.textContent = level.hint;
+      renderBoard();
+      renderWorkspace();
+      renderControls();
+      renderStatus();
+    }
+
+    function resetBoard(message) {
+      const start = currentLevel().start;
+      row = start.row;
+      column = start.column;
+      direction = start.direction;
+      painted = new Set();
+      nextStep = 0;
+      runningIndex = -1;
+      isSolved = false;
+      statusMessage = message;
+      render();
+    }
+
+    function loadLevel(index) {
+      levelIndex = index;
+      targetCells = new Set(currentLevel().targets.map(([cellRow, cellColumn]) => cellKey(cellRow, cellColumn)));
+      program = [];
+      resetBoard("Queue blocks, then run your code.");
+    }
+
+    function moveForward() {
+      const [rowOffset, columnOffset] = movement[direction];
+      const nextRow = row + rowOffset;
+      const nextColumn = column + columnOffset;
+      if (nextRow < 0 || nextRow >= 6 || nextColumn < 0 || nextColumn >= 6) {
+        statusMessage = "The bug reached the arena edge. Clear and try a different sequence.";
+        return false;
+      }
+      row = nextRow;
+      column = nextColumn;
+      return true;
+    }
+
+    function checkForCompletion() {
+      if (painted.size !== targetCells.size || [...targetCells].some((target) => !painted.has(target))) return false;
+      isSolved = true;
+      statusMessage = levelIndex === levels.length - 1
+        ? "Pattern complete! You cleared Bug Arena."
+        : "Pattern complete! The target tiles are all painted.";
+      return true;
+    }
+
+    async function executeNextInstruction(token) {
+      if (token !== runVersion || nextStep >= program.length || isSolved) return false;
+      const command = program[nextStep];
+      runningIndex = nextStep;
+      nextStep += 1;
+      renderWorkspace();
+
+      if (command === "repeat") {
+        for (let cycle = 0; cycle < 3; cycle += 1) {
+          if (token !== runVersion) return false;
+          if (!moveForward()) {
+            render();
+            return false;
+          }
+          painted.add(cellKey(row, column));
+          if (checkForCompletion()) break;
+          renderBoard();
+          await new Promise((resolve) => window.setTimeout(resolve, 120));
+        }
+      } else if (command === "move") {
+        if (!moveForward()) {
+          render();
+          return false;
+        }
+      } else if (command === "left") {
+        direction = (direction + 3) % 4;
+      } else if (command === "right") {
+        direction = (direction + 1) % 4;
+      } else if (command === "paint") {
+        painted.add(cellKey(row, column));
+      }
+
+      if (token !== runVersion) return false;
+      checkForCompletion();
+      if (!isSolved && nextStep >= program.length) {
+        statusMessage = "Program ended. Clear or edit the sequence, then run it again.";
+      } else if (!isSolved) {
+        statusMessage = `Ran ${commandLabels[command].toLowerCase()}.`;
+      }
+      runningIndex = -1;
+      render();
+      return true;
+    }
+
+    async function runCode() {
+      if (isRunning || isSolved || nextStep >= program.length) return;
+      const token = ++runVersion;
+      isRunning = true;
+      renderControls();
+      while (token === runVersion && nextStep < program.length && !isSolved) {
+        const completed = await executeNextInstruction(token);
+        if (!completed || isSolved) break;
+        await new Promise((resolve) => window.setTimeout(resolve, 240));
+      }
+      if (token !== runVersion) return;
+      isRunning = false;
+      runningIndex = -1;
+      render();
+    }
+
+    async function stepCode() {
+      if (isRunning || isSolved || nextStep >= program.length) return;
+      const token = ++runVersion;
+      isRunning = true;
+      renderControls();
+      await executeNextInstruction(token);
+      if (token !== runVersion) return;
+      isRunning = false;
+      runningIndex = -1;
+      render();
+    }
+
+    function stopExecution() {
+      runVersion += 1;
+      isRunning = false;
+      runningIndex = -1;
+      renderWorkspace();
+      renderControls();
+    }
+
+    blockButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (isRunning || isSolved || program.length >= 24) return;
+        program.push(button.dataset.bugCommand);
+        resetBoard("Block queued. Run the program or step through it.");
+      });
+    });
+    runButton.addEventListener("click", runCode);
+    stepButton.addEventListener("click", stepCode);
+    clearButton.addEventListener("click", () => {
+      if (isRunning) return;
+      program = [];
+      resetBoard("Program cleared. Queue blocks to try again.");
+    });
+    nextButton.addEventListener("click", () => {
+      if (!isSolved || isRunning) return;
+      loadLevel((levelIndex + 1) % levels.length);
+    });
+    openButton.addEventListener("click", () => {
+      if (dialog.open) return;
+      const circuitDialog = document.querySelector("#circuit-modal");
+      if (circuitDialog?.open) circuitDialog.close();
+      dialog.showModal();
+      closeButton.focus({ preventScroll: true });
+    });
+    closeButton.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", stopExecution);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && dialog.open) {
+        event.preventDefault();
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    loadLevel(0);
   }
 
   if (menuToggle && nav) {
@@ -821,6 +1195,7 @@
   initScrollReveal();
   initTypingEffect();
   initCircuitLab();
+  initBugArena();
   const board = document.querySelector("#chessboard");
   if (!board) return;
 
