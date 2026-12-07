@@ -3,6 +3,7 @@
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const menuToggle = document.querySelector(".menu-toggle");
   const nav = document.querySelector(".primary-nav");
+  let logicLabController = null;
 
   function initThemeSwitcher() {
     const storageKey = "gayyub-site-theme";
@@ -650,8 +651,23 @@
     window.setTimeout(typeNext, 2400);
   }
 
-  function initLogicLab() {
-    const dialog = document.querySelector("#logicGateModal");
+  function ensureLogicGateModal() {
+    let dialog = document.querySelector("#logicGateModal");
+    if (dialog) return dialog;
+
+    const template = document.querySelector("#logicGateModalTemplate");
+    const source = template?.content.querySelector("#logicGateModal");
+    if (!(source instanceof HTMLDialogElement)) {
+      console.error("Logic Gate Simulator modal template is missing or invalid.");
+      return null;
+    }
+
+    dialog = source.cloneNode(true);
+    document.body.append(dialog);
+    return dialog;
+  }
+
+  function initLogicLab(dialog = ensureLogicGateModal()) {
     if (!dialog) return;
 
     const closeButton = dialog.querySelector("[data-logic-close]");
@@ -678,7 +694,10 @@
       || !outputValue || !status || !challengeCard || !challengeTitle || !challengeHint
       || !levelIndicator || !levelLabel || !levelFill || !resetButton || !nextButton
       || !modeButtons.length || inputButtons.length !== 3 || slotButtons.length !== 2
-      || gateButtons.length !== 5) return;
+      || gateButtons.length !== 5) {
+      console.error("Logic Gate Simulator modal is missing required controls.");
+      return null;
+    }
 
     const challenges = [
       {
@@ -893,23 +912,8 @@
       render();
     }
 
-    document.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element)) return;
-      const trigger = event.target.closest("[data-open-logic-sim], .open-logic-sim-btn, [data-logic-lab-open]");
-      if (!trigger) return;
-      if (!dialog.open) dialog.showModal();
-      dialog.classList.add("active");
-      render();
-      closeButton.focus({ preventScroll: true });
-    });
     closeButton.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => dialog.classList.remove("active"));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && dialog.open) {
-        event.preventDefault();
-        dialog.close();
-      }
-    });
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       dialog.close();
@@ -972,8 +976,9 @@
     });
 
     const cursorNodes = [...document.querySelectorAll(".custom-cursor-ring, .custom-cursor-follower")];
+    let dialogObserver = null;
     if (cursorNodes.length) {
-      const dialogObserver = new MutationObserver(() => {
+      dialogObserver = new MutationObserver(() => {
         const openDialog = document.querySelector("dialog[open]");
         const parent = openDialog || document.body;
         if (cursorNodes.some((node) => node.parentElement !== parent)) parent.append(...cursorNodes);
@@ -981,7 +986,56 @@
       dialogObserver.observe(document.body, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
     }
     render();
+    return {
+      dialog,
+      open() {
+        if (!dialog.open) dialog.showModal();
+        dialog.classList.add("active");
+        render();
+        closeButton.focus({ preventScroll: true });
+      },
+      close() {
+        if (dialog.open) dialog.close();
+        else dialog.classList.remove("active");
+      },
+      dispose() {
+        dialogObserver?.disconnect();
+      }
+    };
   }
+
+  function getLogicLabController() {
+    const dialog = ensureLogicGateModal();
+    if (!dialog) return null;
+    if (!logicLabController || logicLabController.dialog !== dialog) {
+      logicLabController?.dispose();
+      logicLabController = initLogicLab(dialog);
+    }
+    return logicLabController;
+  }
+
+  window.openLogicGateSim = function openLogicGateSim() {
+    getLogicLabController()?.open();
+  };
+
+  window.closeLogicGateSim = function closeLogicGateSim() {
+    getLogicLabController()?.close();
+  };
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)
+      || !event.target.closest("[data-open-logic-sim], .open-logic-sim-btn, [data-logic-lab-open]")) return;
+    const dialog = document.querySelector("#logicGateModal");
+    if (!dialog?.open || !dialog.classList.contains("active")) window.openLogicGateSim();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const dialog = document.querySelector("#logicGateModal");
+    if (event.key === "Escape" && dialog?.open) {
+      event.preventDefault();
+      window.closeLogicGateSim();
+    }
+  });
 
   if (menuToggle && nav) {
     menuToggle.addEventListener("click", () => {
@@ -1010,7 +1064,7 @@
   initCardEffects();
   initScrollReveal();
   initTypingEffect();
-  initLogicLab();
+  logicLabController = initLogicLab();
   const board = document.querySelector("#chessboard");
   if (!board) return;
 

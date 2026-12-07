@@ -52,7 +52,7 @@
             <div class="project-outcome"><span class="outcome-mark">↗</span><span>FROM BOOLEAN LOGIC TO A WORKING CIRCUIT</span></div>
             <div class="project-actions">
               <a href="https://www.youtube.com/watch?v=ek9hLYoIJ4E" target="_blank" rel="noopener noreferrer" class="watch-video-btn"><svg class="watch-video-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>Watch Video</a>
-              <button class="logic-lab-trigger" type="button" data-logic-lab-open data-open-logic-sim>Open Logic Gate Simulator <span aria-hidden="true">↗</span></button>
+              <button class="logic-lab-trigger" type="button" data-logic-lab-open data-open-logic-sim onclick="window.openLogicGateSim()">Open Logic Gate Simulator <span aria-hidden="true">↗</span></button>
             </div>
           </div>
         </article>
@@ -90,6 +90,7 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
+    <template id="logicGateModalTemplate">
     <dialog class="logic-lab-dialog" id="logicGateModal" aria-labelledby="logic-lab-title">
       <div class="logic-lab-shell">
         <header class="logic-lab-header">
@@ -215,5 +216,6 @@
       </form>
     </section>
   </div>
+    </template>
 </body>
 </html>
