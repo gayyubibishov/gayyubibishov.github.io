@@ -51,6 +51,7 @@
             <div class="tag-list"><span>Transistors</span><span>Breadboard</span><span>Digital Logic</span><span>Prototyping</span></div>
             <div class="project-outcome"><span class="outcome-mark">↗</span><span>FROM BOOLEAN LOGIC TO A WORKING CIRCUIT</span></div>
             <a href="https://www.youtube.com/watch?v=ek9hLYoIJ4E" target="_blank" rel="noopener noreferrer" class="watch-video-btn"><svg class="watch-video-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>Watch Video</a>
+            <button class="logic-lab-trigger" type="button" data-logic-lab-open>Open Logic Gate Simulator <span aria-hidden="true">↗</span></button>
           </div>
         </article>
         <article class="project-card project-card-reverse" id="hour-of-code">
@@ -87,6 +88,94 @@
       <span class="footer-copy">© <span data-year></span> GI</span>
     </footer>
   </div>
+    <dialog class="logic-lab-dialog" id="logic-lab-modal" aria-labelledby="logic-lab-title">
+      <div class="logic-lab-shell">
+        <header class="logic-lab-header">
+          <div>
+            <p class="logic-lab-eyebrow">PROJECT 01 · DIGITAL LOGIC PLAYGROUND</p>
+            <h2 id="logic-lab-title">Logic Gate Simulator <span>&amp; Puzzle Lab</span></h2>
+            <p>Patch the signal path, read the truth table, and light the output.</p>
+          </div>
+          <button class="logic-close-button" type="button" data-logic-close aria-label="Close Logic Gate Simulator">×</button>
+        </header>
+        <div class="logic-mode-bar">
+          <div class="logic-mode-switch" role="group" aria-label="Simulator mode">
+            <button type="button" class="is-active" data-logic-mode="sandbox" aria-pressed="true">Sandbox Mode</button>
+            <button type="button" data-logic-mode="challenge" aria-pressed="false">Challenge Mode</button>
+          </div>
+          <div class="logic-level-indicator" data-logic-level hidden>
+            <span id="logic-level-label">CHALLENGE 1 / 4</span>
+            <span class="logic-level-track"><span id="logic-level-fill"></span></span>
+          </div>
+        </div>
+        <div class="logic-lab-grid">
+          <section class="logic-control-panel" aria-label="Inputs and gate palette">
+            <div class="logic-section-heading"><span>01 / INPUT SWITCHES</span><span>CLICK TO TOGGLE</span></div>
+            <div class="logic-input-grid">
+              <button class="logic-input-tile" type="button" data-logic-input="A" aria-pressed="false" aria-label="Input A, low, 0">
+                <span class="logic-input-name">A</span><strong data-logic-value="A">0</strong><small data-logic-state="A">LOW</small>
+              </button>
+              <button class="logic-input-tile" type="button" data-logic-input="B" aria-pressed="false" aria-label="Input B, low, 0">
+                <span class="logic-input-name">B</span><strong data-logic-value="B">0</strong><small data-logic-state="B">LOW</small>
+              </button>
+              <button class="logic-input-tile" type="button" data-logic-input="C" aria-pressed="false" aria-label="Input C, low, 0">
+                <span class="logic-input-name">C</span><strong data-logic-value="C">0</strong><small data-logic-state="C">LOW</small>
+              </button>
+            </div>
+            <div class="logic-section-heading logic-slot-heading"><span>02 / SELECT GATE SLOT</span><span>THEN PICK A GATE</span></div>
+            <div class="logic-slot-picker" role="group" aria-label="Gate slot to edit">
+              <button type="button" class="is-active" data-logic-slot="1" aria-pressed="true">GATE 1 <strong data-logic-slot-value="1">AND</strong></button>
+              <button type="button" data-logic-slot="2" aria-pressed="false">GATE 2 <strong data-logic-slot-value="2">OR</strong></button>
+            </div>
+            <div class="logic-section-heading logic-palette-heading"><span>03 / GATE PALETTE</span><span>SWAP ACTIVE SLOT</span></div>
+            <div class="logic-gate-palette" role="group" aria-label="Available logic gates">
+              <button type="button" class="logic-gate-choice gate-and is-active" data-logic-gate="AND" aria-pressed="true"><span class="logic-gate-chip" aria-hidden="true">∧</span><span>AND</span></button>
+              <button type="button" class="logic-gate-choice gate-or" data-logic-gate="OR" aria-pressed="false"><span class="logic-gate-chip" aria-hidden="true">≥1</span><span>OR</span></button>
+              <button type="button" class="logic-gate-choice gate-not" data-logic-gate="NOT" aria-pressed="false"><span class="logic-gate-chip" aria-hidden="true">¬</span><span>NOT</span></button>
+              <button type="button" class="logic-gate-choice gate-nand" data-logic-gate="NAND" aria-pressed="false"><span class="logic-gate-chip" aria-hidden="true">⊼</span><span>NAND</span></button>
+              <button type="button" class="logic-gate-choice gate-xor" data-logic-gate="XOR" aria-pressed="false"><span class="logic-gate-chip" aria-hidden="true">⊕</span><span>XOR</span></button>
+            </div>
+            <p class="logic-panel-help">Choose Gate 1 or 2, then click a palette block or a gate on the canvas.</p>
+          </section>
+          <section class="logic-workspace-panel" aria-label="Live circuit workspace">
+            <div class="logic-section-heading"><span>LIVE CIRCUIT</span><span>PCB SIGNAL ROUTING</span></div>
+            <div class="logic-canvas-wrap">
+              <svg id="logic-circuit-svg" class="logic-circuit-svg" viewBox="0 0 560 290" role="img" aria-label="Interactive logic circuit"></svg>
+            </div>
+            <div class="logic-output-row">
+              <span class="logic-output-led" id="logic-output-led" aria-hidden="true"></span>
+              <span><small>FINAL OUTPUT</small><strong id="logic-output-value">OUT · 0</strong></span>
+              <span class="logic-signal-legend"><b class="logic-legend-high">1</b> HIGH <b class="logic-legend-low">0</b> LOW</span>
+            </div>
+            <p class="logic-formula" id="logic-formula" aria-live="polite"></p>
+            <p class="logic-explanation" id="logic-explanation">Gate 1 combines A and B. Gate 2 combines that signal with C.</p>
+          </section>
+          <aside class="logic-insight-panel" aria-label="Truth table and challenge">
+            <section class="logic-challenge-card" data-logic-challenge-card hidden>
+              <div class="logic-section-heading"><span id="logic-challenge-title">CHALLENGE 01</span><span class="logic-challenge-tag">OUTPUT HIGH</span></div>
+              <p id="logic-challenge-hint"></p>
+            </section>
+            <section class="logic-truth-card" aria-label="Live truth table">
+              <div class="logic-section-heading"><span>LIVE TRUTH TABLE</span><span>A · B · C → OUT</span></div>
+              <div class="logic-table-wrap">
+                <table class="logic-truth-table">
+                  <thead><tr><th>A</th><th>B</th><th>C</th><th>OUT</th></tr></thead>
+                  <tbody id="logic-truth-body"></tbody>
+                </table>
+              </div>
+            </section>
+            <p class="logic-status" id="logic-status" role="status" aria-live="polite">Sandbox ready — toggle an input or choose a gate.</p>
+          </aside>
+        </div>
+        <footer class="logic-lab-footer">
+          <span class="logic-footer-note">Signals update live · HIGH = 1 · LOW = 0</span>
+          <div>
+            <button class="logic-reset-button" type="button" data-logic-reset>Reset circuit</button>
+            <button class="logic-next-button" type="button" data-logic-next hidden>Next Challenge <span aria-hidden="true">→</span></button>
+          </div>
+        </footer>
+      </div>
+    </dialog>
   <div class="ai-chat-widget" data-ai-chat>
     <button class="ai-chat-launcher" type="button" aria-controls="ai-chat-panel" aria-expanded="false" aria-label="Open chat with Gayyub AI Twin">
       <img src="images/avatar.jpg" alt="">

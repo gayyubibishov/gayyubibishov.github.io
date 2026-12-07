@@ -650,6 +650,337 @@
     window.setTimeout(typeNext, 2400);
   }
 
+  function initLogicLab() {
+    const dialog = document.querySelector("#logic-lab-modal");
+    const openButtons = [...document.querySelectorAll("[data-logic-lab-open]")];
+    if (!dialog || !openButtons.length) return;
+
+    const closeButton = dialog.querySelector("[data-logic-close]");
+    const modeButtons = [...dialog.querySelectorAll("[data-logic-mode]")];
+    const inputButtons = [...dialog.querySelectorAll("[data-logic-input]")];
+    const slotButtons = [...dialog.querySelectorAll("button[data-logic-slot]")];
+    const gateButtons = [...dialog.querySelectorAll("[data-logic-gate]")];
+    const circuit = dialog.querySelector("#logic-circuit-svg");
+    const truthBody = dialog.querySelector("#logic-truth-body");
+    const formula = dialog.querySelector("#logic-formula");
+    const explanation = dialog.querySelector("#logic-explanation");
+    const outputLed = dialog.querySelector("#logic-output-led");
+    const outputValue = dialog.querySelector("#logic-output-value");
+    const status = dialog.querySelector("#logic-status");
+    const challengeCard = dialog.querySelector("[data-logic-challenge-card]");
+    const challengeTitle = dialog.querySelector("#logic-challenge-title");
+    const challengeHint = dialog.querySelector("#logic-challenge-hint");
+    const levelIndicator = dialog.querySelector("[data-logic-level]");
+    const levelLabel = dialog.querySelector("#logic-level-label");
+    const levelFill = dialog.querySelector("#logic-level-fill");
+    const resetButton = dialog.querySelector("[data-logic-reset]");
+    const nextButton = dialog.querySelector("[data-logic-next]");
+    if (!closeButton || !circuit || !truthBody || !formula || !explanation || !outputLed
+      || !outputValue || !status || !challengeCard || !challengeTitle || !challengeHint
+      || !levelIndicator || !levelLabel || !levelFill || !resetButton || !nextButton
+      || !modeButtons.length || inputButtons.length !== 3 || slotButtons.length !== 2
+      || gateButtons.length !== 5) return;
+
+    const challenges = [
+      {
+        title: "CHALLENGE 01 · DOUBLE HIGH",
+        hint: "Keep Gate 1 on AND and Gate 2 on OR. Raise A and B to 1 to drive the output HIGH.",
+        gateOne: "AND",
+        gateTwo: "OR"
+      },
+      {
+        title: "CHALLENGE 02 · LOW-ACTIVE",
+        hint: "Swap Gate 1 to NAND. With A and B both LOW, its inverted output lights the OR stage.",
+        gateOne: "NAND",
+        gateTwo: "OR"
+      },
+      {
+        title: "CHALLENGE 03 · EXCLUSIVE ROUTE",
+        hint: "Set Gate 2 to XOR. Make Gate 1 HIGH and leave C LOW so the two XOR inputs differ.",
+        gateOne: "OR",
+        gateTwo: "XOR"
+      },
+      {
+        title: "CHALLENGE 04 · INVERT & ENABLE",
+        hint: "Set Gate 1 to NOT and Gate 2 to AND. A LOW and C HIGH should complete the path.",
+        gateOne: "NOT",
+        gateTwo: "AND"
+      }
+    ];
+    const values = { A: 0, B: 0, C: 0 };
+    let gateOne = "AND";
+    let gateTwo = "OR";
+    let activeSlot = 1;
+    let mode = "sandbox";
+    let challengeIndex = 0;
+
+    function evaluateGate(gate, first, second) {
+      switch (gate) {
+        case "AND": return first && second;
+        case "OR": return first || second;
+        case "NOT": return !first;
+        case "NAND": return !(first && second);
+        case "XOR": return first !== second;
+        default: return false;
+      }
+    }
+
+    function evaluateCircuit(inputValues) {
+      const intermediate = evaluateGate(gateOne, inputValues.A, inputValues.B);
+      return {
+        intermediate,
+        output: evaluateGate(gateTwo, intermediate, inputValues.C)
+      };
+    }
+
+    function expressionFor(gate, first, second) {
+      return gate === "NOT" ? `NOT(${first})` : `${gate}(${first}, ${second})`;
+    }
+
+    function gateOutputX(gate, x, width) {
+      if (gate === "NAND") return x + width + 11;
+      if (gate === "NOT") return x + width + 1;
+      return x + width;
+    }
+
+    function gateNode(gate, x, y, slot) {
+      const width = 100;
+      const height = 120;
+      const mid = y + height / 2;
+      let shape = "";
+      let extras = "";
+      if (gate === "AND" || gate === "NAND") {
+        shape = `<path class="gate-surface" d="M${x} ${y} H${x + 50} A50 60 0 0 1 ${x + 50} ${y + height} H${x} Z"/>`;
+        if (gate === "NAND") extras = `<circle class="gate-bubble" cx="${x + width + 3}" cy="${mid}" r="7"/>`;
+      } else if (gate === "OR" || gate === "XOR") {
+        shape = `<path class="gate-surface" d="M${x} ${y} Q${x + 44} ${y + 22} ${x + width} ${mid} Q${x + 44} ${y + height - 22} ${x} ${y + height} Q${x + 18} ${mid} ${x} ${y} Z"/>`;
+        if (gate === "XOR") extras = `<path class="gate-extra-curve" d="M${x - 9} ${y + 2} Q${x + 9} ${mid} ${x - 9} ${y + height - 2}"/>`;
+      } else {
+        shape = `<path class="gate-surface" d="M${x} ${y} L${x + width - 18} ${mid} L${x} ${y + height} Z"/>`;
+        extras = `<circle class="gate-bubble" cx="${x + width - 7}" cy="${mid}" r="7"/>`;
+      }
+      const bubble = gate === "NOT" ? extras : gate === "NAND" ? extras : "";
+      const prefix = gate === "XOR" ? extras : "";
+      const selected = activeSlot === slot ? " is-selected" : "";
+      return `<g class="logic-gate-node gate-${gate.toLowerCase()}${selected}" data-logic-slot="${slot}" role="button" tabindex="0" aria-label="Select Gate ${slot}, currently ${gate}">${prefix}${shape}${bubble}<ellipse class="gate-gloss" cx="${x + 40}" cy="${y + 12}" rx="27" ry="5"/><text class="gate-label" x="${x + 48}" y="${mid}">${gate}</text><text class="gate-slot-label" x="${x + 50}" y="${y + height + 15}">GATE ${slot}</text></g>`;
+    }
+
+    function wire(path, value, badgeX, badgeY) {
+      const signal = value ? "signal-one" : "signal-zero";
+      const bit = Number(Boolean(value));
+      return `<path class="logic-wire ${signal}" d="${path}"/><g class="logic-wire-badge ${signal}" transform="translate(${badgeX} ${badgeY})" aria-hidden="true"><rect x="-11" y="-9" width="22" height="18" rx="6"/><text x="0" y="1">${bit}</text></g>`;
+    }
+
+    function renderCircuit(signals) {
+      const firstOutputX = gateOutputX(gateOne, 150, 100);
+      const secondOutputX = gateOutputX(gateTwo, 350, 100);
+      const wires = [
+        wire("M46 95 H110 V105 H150", Boolean(values.A), 82, 95),
+        wire("M46 185 H118 V165 H150", Boolean(values.B), 84, 185),
+        wire(`M${firstOutputX} 135 H300 V110 H350`, Boolean(signals.intermediate), 300, 135),
+        wire("M46 255 H320 V165 H350", Boolean(values.C), 190, 255),
+        wire(`M${secondOutputX} 135 H516`, Boolean(signals.output), 487, 135)
+      ].join("");
+      circuit.innerHTML = `<defs>
+        <linearGradient id="logic-grad-and" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4ade80"/><stop offset="1" stop-color="#047857"/></linearGradient>
+        <linearGradient id="logic-grad-or" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#67e8f9"/><stop offset="1" stop-color="#0369a1"/></linearGradient>
+        <linearGradient id="logic-grad-not" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e9d5ff"/><stop offset="1" stop-color="#7e22ce"/></linearGradient>
+        <linearGradient id="logic-grad-nand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fde68a"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+        <linearGradient id="logic-grad-xor" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+        <filter id="logic-gate-shadow" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#020617" flood-opacity=".65"/></filter>
+        <filter id="logic-gate-glow" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#e0f2fe" flood-opacity=".9"/></filter>
+      </defs>
+      <text class="logic-node-label" x="28" y="74">INPUT A</text><circle class="logic-output-node ${values.A ? "signal-one" : ""}" cx="36" cy="95" r="7"/>
+      <text class="logic-node-label" x="28" y="164">INPUT B</text><circle class="logic-output-node ${values.B ? "signal-one" : ""}" cx="36" cy="185" r="7"/>
+      <text class="logic-node-label" x="28" y="234">INPUT C</text><circle class="logic-output-node ${values.C ? "signal-one" : ""}" cx="36" cy="255" r="7"/>
+      ${wires}
+      ${gateNode(gateOne, 150, 75, 1)}
+      ${gateNode(gateTwo, 350, 75, 2)}
+      <text class="logic-node-label" x="300" y="99" text-anchor="middle">X</text>
+      <circle class="logic-output-node ${signals.output ? "signal-one" : ""}" cx="526" cy="135" r="10"/>
+      <text class="logic-output-label" x="526" y="116">OUT</text>`;
+      circuit.setAttribute("aria-label", `Circuit with ${gateOne} in gate slot one and ${gateTwo} in gate slot two. Output is ${Number(Boolean(signals.output))}.`);
+    }
+
+    function renderTruthTable() {
+      const rows = [];
+      for (let a = 0; a <= 1; a += 1) {
+        for (let b = 0; b <= 1; b += 1) {
+          for (let c = 0; c <= 1; c += 1) {
+            const result = evaluateCircuit({ A: Boolean(a), B: Boolean(b), C: Boolean(c) });
+            const output = Number(Boolean(result.output));
+            const current = a === values.A && b === values.B && c === values.C;
+            rows.push(`<tr data-output="${output}"${current ? ' class="is-current" aria-current="true"' : ""}><td>${a}</td><td>${b}</td><td>${c}</td><td>${output}</td></tr>`);
+          }
+        }
+      }
+      truthBody.innerHTML = rows.join("");
+    }
+
+    function challengeIsSolved(output) {
+      const challenge = challenges[challengeIndex];
+      return mode === "challenge" && Boolean(output)
+        && gateOne === challenge.gateOne && gateTwo === challenge.gateTwo;
+    }
+
+    function render() {
+      const signals = evaluateCircuit(values);
+      const solved = challengeIsSolved(signals.output);
+      inputButtons.forEach((button) => {
+        const key = button.dataset.logicInput;
+        const high = Boolean(values[key]);
+        button.setAttribute("aria-pressed", String(high));
+        button.setAttribute("aria-label", `Input ${key}, ${high ? "high" : "low"}, ${Number(high)}`);
+        dialog.querySelector(`[data-logic-value="${key}"]`).textContent = String(Number(high));
+        dialog.querySelector(`[data-logic-state="${key}"]`).textContent = high ? "HIGH" : "LOW";
+      });
+      slotButtons.forEach((button) => {
+        const slot = Number(button.dataset.logicSlot);
+        const active = slot === activeSlot;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+        dialog.querySelector(`[data-logic-slot-value="${slot}"]`).textContent = slot === 1 ? gateOne : gateTwo;
+      });
+      gateButtons.forEach((button) => {
+        const selected = button.dataset.logicGate === (activeSlot === 1 ? gateOne : gateTwo);
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+
+      const firstExpression = expressionFor(gateOne, "A", "B");
+      const finalExpression = expressionFor(gateTwo, firstExpression, "C");
+      formula.textContent = `OUT = ${finalExpression}`;
+      explanation.textContent = `Gate 1 ${gateOne}: A and B → X=${Number(Boolean(signals.intermediate))}. Gate 2 ${gateTwo}: X and C → OUT=${Number(Boolean(signals.output))}.`;
+      outputValue.textContent = `OUT · ${Number(Boolean(signals.output))}`;
+      outputLed.classList.toggle("is-on", Boolean(signals.output));
+      outputLed.setAttribute("aria-label", `Output ${Number(Boolean(signals.output))}`);
+      renderCircuit(signals);
+      renderTruthTable();
+
+      const challenge = challenges[challengeIndex];
+      const gateMatch = gateOne === challenge.gateOne && gateTwo === challenge.gateTwo;
+      challengeCard.hidden = mode !== "challenge";
+      levelIndicator.hidden = mode !== "challenge";
+      if (mode === "challenge") {
+        challengeTitle.textContent = challenge.title;
+        challengeHint.textContent = challenge.hint;
+        levelLabel.textContent = `CHALLENGE ${String(challengeIndex + 1).padStart(2, "0")} / ${challenges.length}`;
+        levelFill.style.width = `${((challengeIndex + 1) / challenges.length) * 100}%`;
+      }
+      nextButton.hidden = !solved;
+      nextButton.textContent = challengeIndex === challenges.length - 1
+        ? "Restart Puzzle Lab →"
+        : "Next Challenge →";
+      status.classList.toggle("is-high", Boolean(signals.output));
+      status.classList.toggle("is-solved", solved);
+      if (solved) {
+        status.textContent = "Challenge solved — the selected gates and HIGH signal match.";
+      } else if (mode === "challenge" && signals.output && !gateMatch) {
+        status.textContent = `Output is HIGH. Select ${challenge.gateOne} for Gate 1 and ${challenge.gateTwo} for Gate 2 to solve this challenge.`;
+      } else if (mode === "challenge") {
+        status.textContent = signals.output ? "Output HIGH — challenge configuration complete." : "Output LOW — adjust the gates or input switches.";
+      } else {
+        status.textContent = signals.output ? "Output HIGH — the LED is energized." : "Output LOW — try another gate combination.";
+      }
+    }
+
+    function resetCircuit() {
+      values.A = 0;
+      values.B = 0;
+      values.C = 0;
+      gateOne = "AND";
+      gateTwo = "OR";
+      activeSlot = 1;
+      render();
+    }
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        closeButton.focus({ preventScroll: true });
+      });
+    });
+    closeButton.addEventListener("click", () => dialog.close());
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && dialog.open) {
+        event.preventDefault();
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dialog.close();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        mode = button.dataset.logicMode;
+        modeButtons.forEach((modeButton) => {
+          const active = modeButton === button;
+          modeButton.classList.toggle("is-active", active);
+          modeButton.setAttribute("aria-pressed", String(active));
+        });
+        render();
+      });
+    });
+    inputButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.logicInput;
+        values[key] = values[key] ? 0 : 1;
+        render();
+      });
+    });
+    slotButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        activeSlot = Number(button.dataset.logicSlot);
+        render();
+      });
+    });
+    gateButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (activeSlot === 1) gateOne = button.dataset.logicGate;
+        else gateTwo = button.dataset.logicGate;
+        render();
+      });
+    });
+    circuit.addEventListener("click", (event) => {
+      const node = event.target.closest("[data-logic-slot]");
+      if (!node) return;
+      activeSlot = Number(node.dataset.logicSlot);
+      render();
+      slotButtons.find((button) => Number(button.dataset.logicSlot) === activeSlot).focus();
+    });
+    circuit.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const node = event.target.closest("[data-logic-slot]");
+      if (!node) return;
+      event.preventDefault();
+      activeSlot = Number(node.dataset.logicSlot);
+      render();
+      slotButtons.find((button) => Number(button.dataset.logicSlot) === activeSlot).focus();
+    });
+    resetButton.addEventListener("click", resetCircuit);
+    nextButton.addEventListener("click", () => {
+      if (!challengeIsSolved(evaluateCircuit(values).output)) return;
+      challengeIndex = (challengeIndex + 1) % challenges.length;
+      resetCircuit();
+    });
+
+    const cursorNodes = [...document.querySelectorAll(".custom-cursor-ring, .custom-cursor-follower")];
+    if (cursorNodes.length) {
+      const dialogObserver = new MutationObserver(() => {
+        const openDialog = document.querySelector("dialog[open]");
+        const parent = openDialog || document.body;
+        if (cursorNodes.some((node) => node.parentElement !== parent)) parent.append(...cursorNodes);
+      });
+      dialogObserver.observe(document.body, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
+    }
+    render();
+  }
+
   if (menuToggle && nav) {
     menuToggle.addEventListener("click", () => {
       const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
@@ -677,6 +1008,7 @@
   initCardEffects();
   initScrollReveal();
   initTypingEffect();
+  initLogicLab();
   const board = document.querySelector("#chessboard");
   if (!board) return;
 
