@@ -59,7 +59,7 @@ img { display: block; max-width: 100%; }
   min-height: 88px;
   border-bottom: 1px solid rgba(149, 166, 148, .15);
 }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 700 17px var(--font-display); letter-spacing: -.05em; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 700 17px var(--font-display); letter-spacing: -.05em; white-space: nowrap; }
 .wordmark-mark { color: var(--gold); font-size: 20px; }
 .wordmark-period { color: var(--gold); }
 .primary-nav { display: flex; align-items: center; gap: 39px; }
