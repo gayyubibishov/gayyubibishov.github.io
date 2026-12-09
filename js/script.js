@@ -1103,12 +1103,12 @@
   const pieceNames = { k: "King", q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "Pawn" };
   const pieceValues = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
   const milestones = {
-    pawn: "pawn",
-    knight: "knight",
-    bishop: "bishop",
-    rook: "rook",
-    queen: "queen",
-    king: "king"
+    programming: 3,
+    robotics: 3,
+    community: 5,
+    measurements: 2,
+    modeling: 1,
+    chess: 4
   };
   const difficultySettings = {
     easy: { name: "Beginner Bot", rating: "300", description: "Mostly random legal moves, with occasional blunders." },
@@ -1128,10 +1128,12 @@
   let flipped = false;
   let soundEnabled = true;
   let isThinking = false;
-  let captureCount = 0;
   let audioContext = null;
+  let noiseBuffer = null;
   let botTimer = 0;
   let confettiTimer = 0;
+  let dragState = null;
+  let suppressClickUntil = 0;
 
   if (!game) {
     message.textContent = "The chess rules engine did not load. Check your connection and reload to play.";
@@ -1293,7 +1295,11 @@
     if (card) {
       card.hidden = false;
       card.classList.add("is-unlocked");
-      const lock = card.querySelector(".milestone-lock");
+      const level = Number(card.dataset.level);
+      card.querySelectorAll(".skill-level-segment").forEach((segment, index) => {
+        segment.classList.toggle("is-filled", index < level);
+      });
+      const lock = card.querySelector(".skill-lock");
       lock.textContent = "✓";
       lock.setAttribute("aria-label", "Unlocked");
     }
@@ -1308,33 +1314,110 @@
     Object.keys(milestones).forEach((key) => unlockMilestone(key, false));
   }
 
+  function unlockRandomMilestone() {
+    const remaining = Object.keys(milestones).filter((key) => !unlockedMilestones.has(key));
+    if (!remaining.length) return;
+    const key = remaining[Math.floor(Math.random() * remaining.length)];
+    unlockMilestone(key);
+  }
+
+  function ensureAudioContext() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+    if (!audioContext) audioContext = new AudioContext();
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch((error) => {
+        console.error("Could not unlock the chess audio context.", error);
+      });
+    }
+    return audioContext;
+  }
+
+  function unlockAudio() {
+    ensureAudioContext();
+    document.removeEventListener("pointerdown", unlockAudio, true);
+    document.removeEventListener("keydown", unlockAudio, true);
+  }
+
+  function getNoiseBuffer(context) {
+    if (noiseBuffer) return noiseBuffer;
+    const frameCount = Math.floor(context.sampleRate * 0.12);
+    noiseBuffer = context.createBuffer(1, frameCount, context.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let index = 0; index < frameCount; index += 1) {
+      data[index] = Math.random() * 2 - 1;
+    }
+    return noiseBuffer;
+  }
+
+  function playNoise(context, start, duration, gainLevel, filterFrequency) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = getNoiseBuffer(context);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(filterFrequency, start);
+    filter.Q.setValueAtTime(0.8, start);
+    gain.gain.setValueAtTime(gainLevel, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    source.start(start);
+    source.stop(start + duration);
+  }
+
+  function playTone(context, start, frequency, duration, gainLevel, type = "sine") {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(gainLevel, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
   function playSound(type) {
     if (!soundEnabled) return;
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return;
-    if (!audioContext) audioContext = new AudioContext();
+    const context = ensureAudioContext();
+    if (!context) return;
 
-    const context = audioContext;
-    const notes = {
-      move: [430, 520],
-      capture: [310, 620],
-      check: [640, 860],
-      gameover: [760, 580, 420],
-      unlock: [660, 990]
-    }[type];
-    notes.forEach((frequency, index) => {
-      const start = context.currentTime + index * 0.085;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type === "capture" ? "triangle" : "sine";
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(type === "move" ? 0.025 : 0.045, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.12);
-    });
+    const synthesize = () => {
+      const start = context.currentTime;
+      if (type === "move") {
+        playNoise(context, start, 0.075, 0.18, 950);
+        playTone(context, start, 145, 0.09, 0.12, "triangle");
+      } else if (type === "capture") {
+        playNoise(context, start, 0.055, 0.27, 1250);
+        playNoise(context, start + 0.048, 0.07, 0.22, 1050);
+        playTone(context, start, 120, 0.11, 0.16, "square");
+      } else if (type === "check" || type === "checkmate") {
+        const frequencies = type === "checkmate" ? [880, 1320, 1760, 2200] : [880, 1320, 1760];
+        frequencies.forEach((frequency, index) => {
+          playTone(context, start + index * 0.075, frequency, 0.32, 0.065, "sine");
+          playTone(context, start + index * 0.075, frequency * 1.003, 0.28, 0.025, "triangle");
+        });
+      } else if (type === "unlock") {
+        [660, 990].forEach((frequency, index) => {
+          playTone(context, start + index * 0.09, frequency, 0.22, 0.045, "sine");
+        });
+      } else {
+        [520, 390].forEach((frequency, index) => {
+          playTone(context, start + index * 0.12, frequency, 0.25, 0.045, "triangle");
+        });
+      }
+    };
+
+    if (context.state === "suspended") {
+      context.resume().then(synthesize).catch((error) => {
+        console.error("Could not resume the chess audio context.", error);
+      });
+    } else {
+      synthesize();
+    }
   }
 
   function evaluatePosition() {
@@ -1453,14 +1536,9 @@
     return bestMoves[Math.floor(Math.random() * bestMoves.length)];
   }
 
-  function updatePlayerMilestones(move) {
-    if (move.captured) {
-      captureCount += 1;
-      unlockMilestone("bishop");
-      if (captureCount >= 2) unlockMilestone("rook");
-      if (captureCount >= 4) unlockMilestone("queen");
-    }
-    if (game.in_check() && game.turn() === "b") unlockMilestone("knight");
+  function updatePlayerMilestones() {
+    if (game.in_checkmate()) return;
+    if (game.in_check() && game.turn() === "b") unlockRandomMilestone();
   }
 
   function updateStatus() {
@@ -1472,7 +1550,7 @@
         grandmasterBadge.hidden = false;
         launchConfetti(56);
       }
-      playSound("gameover");
+      playSound("checkmate");
       return true;
     }
     if (game.in_stalemate()) {
@@ -1513,7 +1591,10 @@
   function updateControls() {
     undoButton.disabled = isThinking || currentHistory().length === 0;
     board.querySelectorAll(".square").forEach((square) => {
-      square.disabled = isThinking || game.turn() !== "w" || game.game_over();
+      const unavailable = isThinking || game.turn() !== "w" || game.game_over();
+      square.disabled = false;
+      square.tabIndex = unavailable ? -1 : 0;
+      square.setAttribute("aria-disabled", String(unavailable));
     });
     botThinking.hidden = !isThinking;
     updateTurnIndicator();
@@ -1531,7 +1612,7 @@
     lastMove = move;
     selectedSquare = null;
     renderGame();
-    if (playerMove) updatePlayerMilestones(move);
+    if (playerMove) updatePlayerMilestones();
     const isOver = updateStatus();
     renderGame();
     if (isOver) return;
@@ -1564,6 +1645,7 @@
   }
 
   function handleSquareClick(event) {
+    if (performance.now() < suppressClickUntil) return;
     const square = event.target.closest(".square");
     if (!square || isThinking || game.game_over() || game.turn() !== "w") return;
     const target = square.dataset.square;
@@ -1581,13 +1663,130 @@
     }
     if (!selectedSquare) return;
 
-    const move = game.move({ from: selectedSquare, to: target, promotion: "q" });
+    attemptMove(selectedSquare, target);
+  }
+
+  function attemptMove(from, to) {
+    const move = game.move({ from, to, promotion: "q" });
     if (!move) {
       message.textContent = "That is not a legal move.";
-      return;
+      selectedSquare = from;
+      renderBoard();
+      return false;
     }
     playSound(move.captured ? "capture" : "move");
     finishMove(move, true);
+    return true;
+  }
+
+  function getSquareElement(squareName) {
+    return board.querySelector(`[data-square="${squareName}"]`);
+  }
+
+  function createDragGhost(sourceSquare, clientX, clientY) {
+    if (!sourceSquare) return null;
+    const glyph = sourceSquare.querySelector(".piece-glyph");
+    if (!glyph) return null;
+    const ghost = glyph.cloneNode(true);
+    ghost.className = "piece-glyph drag-ghost";
+    ghost.style.left = `${clientX}px`;
+    ghost.style.top = `${clientY}px`;
+    document.body.append(ghost);
+    return ghost;
+  }
+
+  function clearDragHover() {
+    if (!dragState?.hoverSquare) return;
+    dragState.hoverSquare.classList.remove("drop-hover");
+    dragState.hoverSquare = null;
+  }
+
+  function cleanupDrag(resetSelection = false) {
+    if (dragState?.ghost) dragState.ghost.remove();
+    clearDragHover();
+    board.classList.remove("is-dragging");
+    dragState = null;
+    if (resetSelection) {
+      selectedSquare = null;
+      renderBoard();
+    }
+  }
+
+  function handlePointerDown(event) {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (isThinking || game.game_over() || game.turn() !== "w") return;
+    const sourceSquare = event.target.closest(".square");
+    if (!sourceSquare) return;
+    const source = sourceSquare.dataset.square;
+    const piece = game.get(source);
+    if (!piece || piece.color !== "w" || !legalMovesFrom(source).length) return;
+    dragState = {
+      pointerId: event.pointerId,
+      source,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      ghost: null,
+      hoverSquare: null
+    };
+  }
+
+  function handlePointerMove(event) {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    if (!dragState.dragging) {
+      if (Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY) < 6) return;
+      dragState.dragging = true;
+      const sourceSquare = getSquareElement(dragState.source);
+      dragState.ghost = createDragGhost(sourceSquare, event.clientX, event.clientY);
+      selectedSquare = dragState.source;
+      renderBoard();
+      board.classList.add("is-dragging");
+      getSquareElement(dragState.source)?.classList.add("drag-source");
+    }
+    event.preventDefault();
+    if (dragState.ghost) {
+      dragState.ghost.style.left = `${event.clientX}px`;
+      dragState.ghost.style.top = `${event.clientY}px`;
+    }
+    clearDragHover();
+    const hovered = document.elementFromPoint(event.clientX, event.clientY)?.closest(".square");
+    if (hovered && board.contains(hovered)) {
+      const legal = legalMovesFrom(dragState.source).some((move) => move.to === hovered.dataset.square);
+      if (legal) {
+        hovered.classList.add("drop-hover");
+        dragState.hoverSquare = hovered;
+      }
+    }
+  }
+
+  function handlePointerUp(event) {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    if (!dragState.dragging) {
+      cleanupDrag();
+      return;
+    }
+    const source = dragState.source;
+    const targetSquare = document.elementFromPoint(event.clientX, event.clientY)?.closest(".square");
+    const target = targetSquare && board.contains(targetSquare) ? targetSquare.dataset.square : null;
+    suppressClickUntil = performance.now() + 500;
+    cleanupDrag();
+    if (!target) {
+      selectedSquare = source;
+      renderBoard();
+      message.textContent = "Drop on a valid highlighted square.";
+      return;
+    }
+    if (target === source) {
+      selectedSquare = null;
+      renderBoard();
+      return;
+    }
+    attemptMove(source, target);
+  }
+
+  function handlePointerCancel(event) {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    cleanupDrag(true);
   }
 
   function setDifficulty(nextDifficulty) {
@@ -1609,9 +1808,8 @@
     isThinking = false;
     selectedSquare = null;
     lastMove = null;
-    captureCount = 0;
     game.reset();
-    grandmasterBadge.hidden = unlockedMilestones.size < 6;
+    grandmasterBadge.hidden = true;
     confettiLayer.replaceChildren();
     message.textContent = "New game ready. Your turn as White.";
     renderGame();
@@ -1629,6 +1827,12 @@
   }
 
   board.addEventListener("click", handleSquareClick);
+  board.addEventListener("pointerdown", handlePointerDown);
+  document.addEventListener("pointermove", handlePointerMove, { passive: false });
+  document.addEventListener("pointerup", handlePointerUp);
+  document.addEventListener("pointercancel", handlePointerCancel);
+  document.addEventListener("pointerdown", unlockAudio, { capture: true, once: true });
+  document.addEventListener("keydown", unlockAudio, { capture: true, once: true });
   newGameButton.addEventListener("click", newGame);
   undoButton.addEventListener("click", undoMove);
   flipButton.addEventListener("click", () => {
