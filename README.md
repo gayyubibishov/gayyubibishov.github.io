@@ -32,7 +32,7 @@ A chess-inspired personal portfolio for **SITE 1101**, built with plain HTML, CS
 - Chess milestones unlock through captures, checking the bot, and winning; a player checkmate unlocks the Grandmaster badge and gold confetti.
 - Every page includes an English-only, client-side AI Twin chat that understands English and Azerbaijani prompts, with project and chess details, rotating jokes, and contact details.
 - Project cards with the supplied project photographs and descriptions.
-- Shared footer linking to [https://github.com/gayyubibishov111/gayyubibishov111.github.io](https://github.com/gayyubibishov111/gayyubibishov111.github.io).
+- Shared footer linking to [https://github.com/gayyubibishov/gayyubibishov.github.io](https://github.com/gayyubibishov/gayyubibishov.github.io).
 
 ## Run locally
 
@@ -43,5 +43,5 @@ python -m http.server 8000
 ```
 
 Then visit `http://localhost:8000`. The typefaces are loaded from Google Fonts; system sans-serif fallbacks are used if the fonts are unavailable.
-Add-Content README.md "`nLive Website: https://gayyubibishov111.github.io"
+Add-Content README.md "`nLive Website: https://gayyubibishov.github.io"
 git add README.md; git commit -m "Add live website link to README"
